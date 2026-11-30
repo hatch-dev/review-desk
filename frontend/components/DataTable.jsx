@@ -216,6 +216,9 @@ export default function DataTable({
   rowClassName,
   hideViewToggle = false,
   view: viewProp,
+  // Optional initial view ("list" | "grid") when the toggle is shown — the
+  // user can still switch. Omitted everywhere else, so tables default to list.
+  defaultView = "list",
   // Optional extra content rendered in the same row as the List/Grid view
   // toggle (e.g. a period selector) — omitted everywhere else.
   viewToggleExtra,
@@ -237,7 +240,7 @@ export default function DataTable({
   bulkActionsBar,
 }) {
   const [page, setPage] = useState(1);
-  const [internalView, setInternalView] = useState("list"); // "list" | "grid"
+  const [internalView, setInternalView] = useState(defaultView); // "list" | "grid"
   const view = viewProp || internalView;
   const setView = setInternalView;
   const [activePageSize, setActivePageSize] = useState(pageSize);

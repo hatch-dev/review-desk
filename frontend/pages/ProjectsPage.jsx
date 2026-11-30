@@ -123,6 +123,8 @@ export default function ProjectsPage() {
           },
         ]}
         data={projects}
+        // Phones (≤600px) open in card view so no column is cut off; List view stays one tap away.
+        defaultView={typeof window !== "undefined" && window.matchMedia("(max-width: 600px)").matches ? "grid" : "list"}
         itemLabel="projects"
         emptyMessage="No assigned projects."
       />

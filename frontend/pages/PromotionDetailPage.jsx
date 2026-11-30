@@ -29,7 +29,7 @@ import {
   FiShoppingBag, FiTag, FiChevronDown, FiCornerUpLeft, FiCornerUpRight,
 } from "react-icons/fi";
 import { MdVerified } from "react-icons/md";
-import { SlideContent, ExpandableText, SplitDescription } from "../components/RichCaption";
+import { SlideContent, ExpandableText, SplitDescription, ClampedText } from "../components/RichCaption";
 
 // LinkedIn stays first/default — matches the old single-caption preview
 const CAPTION_PLATFORMS = [
@@ -1677,14 +1677,14 @@ export default function PromotionDetailPage() {
             {versions.length
               ? versions.map((v) => (
                 <div key={v.id} className="version-item">
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                    <div>
+                  <div className="version-item-head">
+                    <div className="version-item-meta">
                       <strong>Option {v.version} · {v.label}</strong>
                       <div className="muted">{v.uploadedBy} · {formatDateTime(v.uploadedAt)}
                       </div>
                       {v.notes && <div className="muted" style={{ whiteSpace: "pre-wrap" }}>{v.notes}</div>}
                     </div>
-                    <div className="toolbar">
+                    <div className="toolbar version-item-actions">
                       {/* <button className="btn secondary small" onClick={() => handleViewVersion(v)}>View</button> */}
                       {isAdminRole && (
                         <>
@@ -1712,9 +1712,9 @@ export default function PromotionDetailPage() {
                       </div>
                     </div>
                   ) : (
-                    <div style={{ marginTop: 8, display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+                    <div className="version-item-caption">
                       {getPlatformCaption(v, activePlatform)
-                        ? <SlideContent text={getPlatformCaption(v, activePlatform)} style={{ fontSize: 13, color: "#374151" }} />
+                        ? <ClampedText text={getPlatformCaption(v, activePlatform)} lines={3} style={{ fontSize: 13, color: "#374151" }} />
                         : <span className="muted" style={{ fontSize: 12 }}>No {activePlatformLabel} content for this {v.fileType} yet.</span>}
 
                     </div>

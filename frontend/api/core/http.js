@@ -46,6 +46,15 @@ export async function request(method, path, body, isFormData = false) {
     });
   } catch (err) {
     if (err.name === "AbortError") throw new Error("Request timed out. Please check your connection.");
+    // fetch() rejects with a TypeError ("Failed to fetch") when the server
+    // can't be reached at all — show something actionable instead.
+    if (err instanceof TypeError) {
+      throw new Error(
+        import.meta.env.DEV
+          ? `Can't reach the API at ${BASE_URL}. Make sure the backend is running (cd backend && npm run dev).`
+          : "Can't reach the server. Please check your connection and try again."
+      );
+    }
     throw err;
   } finally {
     clearTimeout(timeout);

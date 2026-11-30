@@ -105,7 +105,53 @@ export function ExpandableText({ text, style, clampLines = 2 }) {
   );
 }
 
-// Renders the full description text as a single block 
+// Same rendering as SlideContent, clamped to `lines` lines with a
+// "Show more" / "Show less" toggle. Works for plain text and HTML captions
+// (CSS line-clamp, so markup is never cut mid-tag). The toggle only appears
+// when the text actually overflows; re-checks when the width changes.
+export function ClampedText({ text, lines = 3, style }) {
+  const [expanded, setExpanded] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+  const bodyRef = useRef(null);
+  const html = text ? (looksLikeHtml(text) ? text : renderRichText(text)) : "";
+
+  useEffect(() => { setExpanded(false); }, [text]);
+
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el || expanded) return;
+    const check = () => setOverflowing(el.scrollHeight > el.clientHeight + 1);
+    check();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(check) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [html, lines, expanded]);
+
+  if (!text) return null;
+
+  return (
+    <div className="clamped-text" style={style}>
+      <div
+        ref={bodyRef}
+        className={`clamped-text-body${expanded ? "" : " is-clamped"}`}
+        style={{ "--clamp-lines": lines }}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+      {(overflowing || expanded) && (
+        <button
+          type="button"
+          className="clamped-text-toggle"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((v) => !v)}
+        >
+          {expanded ? "Show less" : "Show more"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// Renders the full description text as a single block
 export function SplitDescription({ text, style }) {
   if (!text) return null;
   const isHtml = looksLikeHtml(text);

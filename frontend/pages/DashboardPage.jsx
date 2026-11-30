@@ -341,6 +341,9 @@ export default function DashboardPage({ roleView }) {
               ]}
               data={upcoming}
               itemLabel="promotions"
+              // Upcoming Promotions is grid (card) view only — no list view or toggle here.
+              view="grid"
+              hideViewToggle
               emptyMessage={
                 selectedProject
                   ? `No upcoming promotions for "${selectedProject.name}".`
