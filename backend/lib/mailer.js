@@ -52,7 +52,8 @@ async function sendEmail({ to, subject, html, text }) {
   if (!transporter) {
     console.log("[MAIL:DEV] SMTP/Gmail not configured yet — email NOT actually sent.");
     console.log("[MAIL:DEV] To:", to, "| Subject:", subject);
-    console.log("[MAIL:DEV] Body:", text || html);
+    // Never log the body: welcome e-mails contain the new user's password.
+    console.log(`[MAIL:DEV] Body omitted from logs (${(text || html || "").length} chars).`);
     return;
   }
 
