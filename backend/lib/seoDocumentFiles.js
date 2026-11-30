@@ -84,12 +84,23 @@ function looksLikeCsv(buffer) {
   return true;
 }
 
+// multer 1.x decodes multipart file names as latin1, so a UTF-8 name such as
+// "रिपोर्ट.pdf" arrives as mojibake ("à¤°..."). Re-decode only when the string
+// is pure latin1 AND decodes to valid UTF-8 — ASCII and genuine latin1 names
+// (e.g. "Café.pdf" sent as latin1) are returned unchanged.
+function decodeMultipartFileName(name) {
+  const value = String(name || "");
+  if (!value || /^[\x00-\x7f]*$/.test(value) || /[^\x00-\xff]/.test(value)) return value;
+  const decoded = Buffer.from(value, "latin1").toString("utf8");
+  return decoded.includes("�") ? value : decoded;
+}
+
 // Returns { ext, mime, fileName } or throws { status, code, message }.
 function validateDocumentFile(file) {
   const fail = (status, code, message) => Object.assign(new Error(message), { status, code });
   if (!file || !file.buffer) throw fail(400, "FILE_REQUIRED", "Please choose a file to upload.");
 
-  const fileName = sanitizeFileName(file.originalname);
+  const fileName = sanitizeFileName(decodeMultipartFileName(file.originalname));
   const ext = extensionOf(fileName);
   const type = FILE_TYPES[ext];
   if (!type) {
@@ -128,6 +139,7 @@ function contentDisposition(disposition, fileName) {
 }
 
 module.exports = {
+  decodeMultipartFileName,
   DOCUMENT_MAX_MB,
   DOCUMENT_MAX_BYTES,
   DOCUMENT_TYPES,

@@ -34,6 +34,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Vitest + jsdom: helpers, rich-comment sanitizer (XSS), API client,
+      # DataTable / ClampedText / RichCommentEditor components.
+      - name: Unit & component tests
+        run: npm test
+
       # Uses frontend/.env.production (public URLs only), so the bundle is
       # identical to what gets deployed to cloud.hatch2web.com/review-desk.
       - name: Build
@@ -90,3 +95,14 @@ jobs:
             count=$((count + 1))
           done < <(find . -path ./node_modules -prune -o -name '*.js' -print0)
           echo "Syntax OK: $count files"
+
+      # Offline unit tests: auth middleware, scope (data isolation), token
+      # encryption, e-mail escaping, SEO document validation.
+      - name: Unit tests
+        run: npm test
+
+      # Pre-existing offline SEO suites (Google / S3 / Prisma faked in-process).
+      - name: SEO test suites
+        run: npm run test:seo
+        env:
+          GMAIL_USER: ""

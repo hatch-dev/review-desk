@@ -48,6 +48,17 @@ export default function DashboardPage({ roleView }) {
   const [projectFilter, setProjectFilter] = useState("all");
   const [projectQuery, setProjectQuery] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
+
+  // Phones (<768px) get grid-only Upcoming Promotions; tracks resizes/rotation.
+  const [isPhone, setIsPhone] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const onChange = (e) => setIsPhone(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
   const filterRef = useRef(null);
 
   useEffect(() => {
@@ -341,9 +352,10 @@ export default function DashboardPage({ roleView }) {
               ]}
               data={upcoming}
               itemLabel="promotions"
-              // Upcoming Promotions is grid (card) view only — no list view or toggle here.
-              view="grid"
-              hideViewToggle
+              // Phones: grid (card) view only, no toggle. Tablet/desktop (≥768px,
+              // e.g. 1280px): List view + Grid view toggle as usual.
+              view={isPhone ? "grid" : undefined}
+              hideViewToggle={isPhone}
               emptyMessage={
                 selectedProject
                   ? `No upcoming promotions for "${selectedProject.name}".`

@@ -475,6 +475,8 @@ export default function AdminsPage() {
             },
           ]}
           data={visibleAdmins}
+          // Phones (≤600px) open in card view; List view stays one tap away.
+          defaultView={typeof window !== "undefined" && window.matchMedia("(max-width: 600px)").matches ? "grid" : "list"}
           itemLabel="admins"
           pageSize={5}
           emptyMessage={search ? "No matching admins found." : "No admins found."}

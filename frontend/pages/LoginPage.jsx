@@ -130,6 +130,14 @@ export default function LoginPage() {
               </div>
             </label>
 
+            {/* Login failures (wrong password, server unreachable…) were set
+                in state but never shown — the button just reset silently. */}
+            {error && (
+              <div className="login-error" role="alert">
+                {error}
+              </div>
+            )}
+
             {/* BUTTON */}
             <button
               className="btn w-100"

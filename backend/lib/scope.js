@@ -119,7 +119,20 @@ async function canAccessClient(prisma, user, clientId) {
   return client.clientAdmins.some((ca) => ca.adminId === user.id);
 }
 
+// Throws-free check: can this user see the given promotion? Uses the same
+// project rule as projectRelationScope (super_admin: all; admin: projects
+// they manage; client: their own projects). Used to guard data that hangs off
+// a promotion (comments, versions) so it can't be read across clients.
+async function canAccessPromotion(prisma, user, promotionId) {
+  if (!user || !Number.isInteger(promotionId)) return false;
+  const promotion = await prisma.promotion.findFirst({
+    where: { id: promotionId, project: projectRelationScope(user) },
+    select: { id: true },
+  });
+  return Boolean(promotion);
+}
+
 module.exports = {
   isFullAccess, clientScope, projectScope, projectRelationScope, canAccessProject,
-  clientRelationScope, canAccessClient,
+  clientRelationScope, canAccessClient, canAccessPromotion,
 };

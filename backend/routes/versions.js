@@ -2,6 +2,7 @@ const router  = require("express").Router();
 const prisma  = require("../db/prisma");
 const { requireAuth, requireAdmin } = require("../middleware/auth");
 const { notify } = require("../lib/notify");
+const { canAccessPromotion } = require("../lib/scope");
 const multer  = require("multer");
 const path    = require("path");
 const fs      = require("fs");
@@ -173,10 +174,15 @@ function normalizeCaptions(raw) {
 router.get("/", requireAuth, async (req, res) => {
   const { promotionId } = req.query;
   if (!promotionId) return res.status(400).json({ error: "promotionId required" });
+  const id = Number(promotionId);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: "promotionId must be a number" });
 
   try {
+    // Versions (creative files + URLs) are only visible to users who can see
+    // the promotion — previously any logged-in user could list them by id.
+    if (!(await canAccessPromotion(prisma, req.user, id))) return res.status(403).json({ error: "Access denied" });
     const versions = await prisma.version.findMany({
-      where:   { promotionId: parseInt(promotionId) },
+      where:   { promotionId: id },
       orderBy: { version: "asc" },
     });
     res.json(versions.map(mapPost));

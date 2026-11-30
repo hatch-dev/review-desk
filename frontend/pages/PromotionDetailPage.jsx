@@ -138,6 +138,11 @@ function AutoHeightHtmlPreview({ htmlCode, url }) {
 
 function CreativePreview({ version, promoType, isEmail = false }) {
   if (!version) return <div className="preview"><div className="empty">No creative uploaded.</div></div>;
+  // A file-based version without a stored URL would render <img src=""> (broken
+  // image + the browser re-requests the page) — show an empty state instead.
+  if (["image", "video", "pdf"].includes(version.fileType) && !version.url) {
+    return <div className="preview"><div className="empty">This file is not available.</div></div>;
+  }
   if (version.fileType === "html") {
     return (
       <AutoHeightHtmlPreview
@@ -1743,10 +1748,14 @@ export default function PromotionDetailPage() {
                 : <div className="empty">No comments yet.</div>}
             </div>
             <form onSubmit={handleAddComment} style={{ marginTop: "14px" }}>
-              <label className="field">
-                <span>Comment</span>
-                <RichCommentEditor ref={commentRef} placeholder="Add feedback or context" />
-              </label>
+              {/* Not a <label>: clicking inside a label moves focus to its first
+                  focusable child (the Bold button), so typed text was lost.
+                  Not ".field" either: its global `.field span { font-weight: 600 }`
+                  makes Chrome treat the text as already bold, so Bold did nothing. */}
+              <div className="comment-field">
+                <span id="comment-editor-label" className="comment-field-label">Comment</span>
+                <RichCommentEditor ref={commentRef} placeholder="Add feedback or context" labelledBy="comment-editor-label" />
+              </div>
               <button className="btn" type="submit" style={{ marginTop: "12px" }} disabled={submitting}>
                 <Icon name="plus" /> {submitting ? "Posting…" : "Add Comment"}
               </button>
@@ -1772,7 +1781,7 @@ export default function PromotionDetailPage() {
 
       {showHtmlEditor && (
         <div className="modal-backdrop">
-          <div className="modal" style={{ width: "800px" }}>
+          <div className="modal" style={{ width: "800px", maxWidth: "100%" }}>
             <div className="modal-head">
               <h2>HTML Editor</h2>
               <button onClick={() => setShowHtmlEditor(false)}><RxCross2 /></button>

@@ -49,3 +49,9 @@ desktop.ini
 .claude/settings.local.json
 coverage/
 .ftp-deploy-sync-state.json
+
+# ── Test output (reports, traces, screenshots — regenerate with npm run test:e2e) ──
+frontend/e2e-results/
+playwright-report/
+test-results/
+blob-report/

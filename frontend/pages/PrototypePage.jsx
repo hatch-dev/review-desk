@@ -145,23 +145,20 @@ export default function PrototypePage() {
                   <div className="proto-card-body">
                     <div className="proto-card-title-row">
                       <span className="proto-card-title" title={p.name}>{p.name}</span>
-                      <div className="proto-card-date">{formatDate(p.createdAt)}</div>
-                    </div>
-
-                    <div className="proto-card-project">{getClient(p.clientId)?.name || "—"}</div>
-                    {p.description && <div className="proto-card-desc">{p.description}</div>}
-                    <div className="buttons-actions">
-                      <div className="proto-card-footer">
-
+                      <span className="proto-card-title-actions">
+                        <span className="proto-card-date">{formatDate(p.createdAt)}</span>
                         {isAdmin && (
                           <RowActionsMenu
                             onEdit={() => setModal({ type: "prototype", context: { id: p.id } })}
                             onDelete={() => handleDelete(p.id)}
                           />
                         )}
+                      </span>
+                    </div>
 
-                      </div>
-
+                    <div className="proto-card-project">{getClient(p.clientId)?.name || "—"}</div>
+                    {p.description && <div className="proto-card-desc">{p.description}</div>}
+                    <div className="buttons-actions">
                       <div className="proto-card-btn-row">
                         <button
                           type="button"

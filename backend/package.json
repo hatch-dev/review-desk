@@ -9,7 +9,12 @@
     "db:migrate": "npx prisma migrate deploy",
     "db:reset": "psql $DATABASE_URL -f prisma/migrations/001_init.sql && psql $DATABASE_URL -f prisma/migrations/002_seed.sql",
     "db:studio": "npx prisma studio",
-    "prisma:generate": "npx prisma generate"
+    "prisma:generate": "npx prisma generate",
+    "test": "node --test \"tests/unit/*.test.js\"",
+    "test:api": "node --test --test-concurrency=1 \"tests/api/*.test.js\"",
+    "test:seo": "node scripts/testSeoAnalytics.js && node scripts/testSeoDocuments.js && node scripts/testSeoSearchConsole.js && node scripts/testSeoSiteAuditLive.js && node scripts/testSeoTechnicalAudit.js && node scripts/testSeoTechnicalLinks.js",
+    "test:db:setup": "node scripts/setupTestDb.js --reset",
+    "test:server": "node scripts/startTestServer.js"
   },
   "prisma": {
     "seed": "node prisma/seed.js"

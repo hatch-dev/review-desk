@@ -1,0 +1,109 @@
+// Responsive checks at desktop (1280×800), tablet (768×1024) and mobile
+// (375×812) — every test here is tagged @responsive so it runs in all three
+// Playwright projects. Full-page screenshots go to e2e-results/screenshots/.
+import { test, expect, findOverflow, expectCleanBrowser } from "./fixtures.mjs";
+
+const ROUTES = [
+  { name: "dashboard", path: "", ready: ".stat-card" },
+  { name: "projects", path: "projects", ready: ".main h1" },
+  { name: "campaigns", path: "campaigns", ready: ".main h1" },
+  { name: "campaign-detail", path: "campaigns/1-q2-product-launch", ready: ".main" },
+  { name: "promotion-detail", path: "promotions/1-ai-workflow-launch", ready: ".promo-preview" },
+  { name: "calendar", path: "calendar", ready: ".main h1" },
+  { name: "clients", path: "clients", ready: ".main h1" },
+  { name: "admins", path: "admins", ready: ".main h1" },
+  { name: "types", path: "types", ready: ".main h1" },
+  { name: "prototypes", path: "prototype", ready: ".main h1" },
+  { name: "seo-clients", path: "seo/clients", ready: ".main h1" },
+];
+
+async function screenshot(page, testInfo, name) {
+  // Let the inner scroll container expand so the capture shows the whole page.
+  await page.addStyleTag({ content: ".shell{height:auto!important;overflow:visible!important}.workspace,.main{overflow:visible!important}" });
+  await page.screenshot({ path: `e2e-results/screenshots/${testInfo.project.name}-${name}.png`, fullPage: true });
+}
+
+for (const route of ROUTES) {
+  test(`@responsive ${route.name}: no horizontal overflow or clipped content`, async ({ page, loginAs, monitor }, testInfo) => {
+    await loginAs("superAdmin");
+    await page.goto(route.path);
+    await expect(page.locator(route.ready).first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const result = await findOverflow(page);
+    expect.soft(result.docOverflow, "document is wider than the viewport").toBeLessThanOrEqual(1);
+    expect.soft(result.mainOverflow, "main area scrolls horizontally").toBeLessThanOrEqual(1);
+    expect.soft(result.offenders, "elements sticking out of the viewport").toEqual([]);
+    await screenshot(page, testInfo, route.name);
+    expectCleanBrowser(monitor);
+  });
+}
+
+test("@responsive navigation: sidebar on desktop, drawer on tablet/mobile", async ({ page, loginAs, monitor }, testInfo) => {
+  await loginAs("superAdmin");
+  await page.goto("");
+  const toggle = page.locator(".p-topbar-toggle");
+  const sidebar = page.locator(".p-sidebar");
+  if (testInfo.project.name === "desktop") {
+    await expect(toggle).toBeHidden();
+    await expect(sidebar.getByRole("button", { name: "Admins" })).toBeVisible();
+  } else {
+    await expect(toggle).toBeVisible();
+    await expect(sidebar.getByRole("button", { name: "Admins" })).toBeHidden();
+    await toggle.click();
+    await expect(sidebar).toHaveClass(/open/);
+    await sidebar.getByRole("button", { name: "Admins" }).click();
+    await expect(page).toHaveURL(/\/admins$/);
+    await expect(sidebar).not.toHaveClass(/open/);
+  }
+  expectCleanBrowser(monitor);
+});
+
+test("@responsive modals fit the viewport (New Project, Share Campaign)", async ({ page, loginAs, monitor }, testInfo) => {
+  await loginAs("admin");
+  const vw = page.viewportSize().width;
+
+  await page.goto("projects");
+  await page.getByRole("button", { name: "New Project" }).click();
+  const projectModal = page.locator("form.modal");
+  await expect(projectModal).toBeVisible();
+  let box = await projectModal.boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(vw + 1);
+  await expect(projectModal.getByRole("button", { name: "Save" })).toBeInViewport();
+  await projectModal.getByRole("button", { name: "Cancel" }).click();
+
+  await page.goto("campaigns/1-q2-product-launch");
+  await page.locator(".page-head").getByRole("button", { name: "Share" }).click();
+  const share = page.locator(".modal.share-modal");
+  await expect(share).toBeVisible();
+  box = await share.boundingBox();
+  expect(box.x + box.width).toBeLessThanOrEqual(vw + 1);
+  // Login-required link: input and Copy button both fully visible and usable
+  const loginRow = share.locator(".share-link-row").last();
+  const input = loginRow.locator("input");
+  const copy = loginRow.getByRole("button", { name: /Copy/ });
+  await expect(input).toBeVisible();
+  await expect(copy).toBeVisible();
+  const ib = await input.boundingBox();
+  const cb = await copy.boundingBox();
+  expect(ib.width).toBeGreaterThan(150);
+  expect(cb.x + cb.width).toBeLessThanOrEqual(box.x + box.width + 1);
+  await page.screenshot({ path: `e2e-results/screenshots/${testInfo.project.name}-share-modal.png` });
+  expectCleanBrowser(monitor);
+});
+
+test("@responsive grid cards keep the ⋮ menu in the top-right corner", async ({ page, loginAs }) => {
+  await loginAs("superAdmin");
+  await page.goto("admins");
+  // Wait for the Admin List to render before switching views (an immediate
+  // isVisible() check raced the page load and was flaky).
+  const toggle = page.locator(".data-table-view-toggle").first().getByRole("button", { name: "Grid view" });
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  const card = page.locator(".data-card").first();
+  await expect(card).toBeVisible();
+  const cardBox = await card.boundingBox();
+  const menuBox = await card.locator(".data-card-menu .table-actions-trigger").boundingBox();
+  expect(menuBox.y - cardBox.y).toBeLessThan(40);
+  expect(cardBox.x + cardBox.width - (menuBox.x + menuBox.width)).toBeLessThan(40);
+});

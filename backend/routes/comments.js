@@ -2,8 +2,14 @@ const { Router } = require("express");
 const prisma = require("../db/prisma");
 const { requireAuth } = require("../middleware/auth");
 const { notify, getAssignedAdminAndSuperAdmins } = require("../lib/notify");
+const scope = require("../lib/scope");
 
 const commentsRouter = Router();
+
+// Comments belong to a promotion, so a user may only read/write/delete them
+// when they can see that promotion. Without this, any logged-in user could
+// read or post on another client's promotion just by changing promotionId.
+const canAccessPromotion = (user, promotionId) => scope.canAccessPromotion(prisma, user, promotionId);
 
 function mapComment(c) {
   return {
@@ -22,9 +28,12 @@ function mapComment(c) {
 commentsRouter.get("/", requireAuth, async (req, res) => {
   const { promotionId } = req.query;
   if (!promotionId) return res.status(400).json({ error: "promotionId required" });
+  const id = Number(promotionId);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: "promotionId must be a number" });
   try {
+    if (!(await canAccessPromotion(req.user, id))) return res.status(403).json({ error: "Access denied" });
     const comments = await prisma.comment.findMany({
-      where: { promotionId: parseInt(promotionId) },
+      where: { promotionId: id },
       orderBy: { createdAt: "asc" },
     });
     res.json(comments.map(mapComment));
@@ -38,10 +47,13 @@ commentsRouter.get("/", requireAuth, async (req, res) => {
 commentsRouter.post("/", requireAuth, async (req, res) => {
   const { promotionId, body, silent } = req.body;
   if (!promotionId || !body) return res.status(400).json({ error: "promotionId and body required" });
+  const id = Number(promotionId);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: "promotionId must be a number" });
   try {
+    if (!(await canAccessPromotion(req.user, id))) return res.status(403).json({ error: "Access denied" });
     const comment = await prisma.comment.create({
       data: {
-        promotionId: parseInt(promotionId),
+        promotionId: id,
         body,
         author: req.user.name,
         authorId: req.user.id,
@@ -119,6 +131,9 @@ commentsRouter.put("/:id", requireAuth, async (req, res) => {
     if (!isOwn && !isSuperAdmin) {
       return res.status(403).json({ error: "You can only edit your own comments" });
     }
+    if (!(await canAccessPromotion(req.user, comment.promotionId))) {
+      return res.status(403).json({ error: "Access denied" });
+    }
 
     const updated = await prisma.comment.update({
       where: { id: parseInt(req.params.id) },
@@ -144,6 +159,10 @@ commentsRouter.delete("/:id", requireAuth, async (req, res) => {
 
     if (!isOwn && !isAdmin) {
       return res.status(403).json({ error: "Cannot delete this comment" });
+    }
+    // An admin may only moderate comments on promotions they manage.
+    if (!(await canAccessPromotion(req.user, comment.promotionId))) {
+      return res.status(403).json({ error: "Access denied" });
     }
 
     await prisma.comment.delete({ where: { id: parseInt(req.params.id) } });

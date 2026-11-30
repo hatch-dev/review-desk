@@ -74,7 +74,15 @@ function VersionCard({ v, isCurrent, onAddRevision, onRename, onShare, onDelete,
           <span className="proto-card-title">
             {v.versionLabel || (isCurrent ? "Current version" : "Version")}
           </span>
-          {v.status && <PrototypeStatusBadge status={v.status} />}
+          <span className="proto-card-title-actions">
+            {v.status && <PrototypeStatusBadge status={v.status} />}
+            <VersionActionsMenu
+              onAddRevision={onAddRevision}
+              onRename={onRename}
+              onShare={onShare}
+              onDelete={onDelete}
+            />
+          </span>
         </div>
 
         <div className="proto-card-project">
@@ -84,12 +92,6 @@ function VersionCard({ v, isCurrent, onAddRevision, onRename, onShare, onDelete,
 
         <div className="proto-card-footer">
           <span className="proto-card-date">{v.createdAt ? formatDate(v.createdAt) : ""}</span>
-          <VersionActionsMenu
-            onAddRevision={onAddRevision}
-            onRename={onRename}
-            onShare={onShare}
-            onDelete={onDelete}
-          />
         </div>
 
         <div className="proto-card-btn-row">

@@ -126,7 +126,7 @@ export default function SharePrototypeModal({ prototype, onClose }) {
       aria-modal="true"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="modal" style={{ width: "55%", maxWidth: "55%" }}>
+      <div className="modal share-modal">
         <div className="modal-head">
           <h2><Icon name="share" /> Share "{prototype.name}"</h2>
           <button className="icon-btn" type="button" onClick={onClose} aria-label="Close">×</button>
@@ -161,12 +161,12 @@ export default function SharePrototypeModal({ prototype, onClose }) {
 
                 {shareEnabled && shareToken ? (
                   <>
-                    <div style={{ display: "flex", gap: 8, marginLeft: "20px" }}>
+                    <div className="share-link-row">
                       <input type="text" readOnly value={publicUrl} onFocus={(e) => e.target.select()}
                         style={{ flex: 1, padding: "8px 10px", borderRadius: 6, color: "rgb(93 90 90)", border: "1px solid var(--border, #e5e7eb)", fontSize: 13 }} />
                       <CopyButton text={publicUrl} disabled={saving} />
                     </div>
-                    <div style={{ display: "flex", gap: 8, marginTop: 10, marginLeft: "20px" }}>
+                    <div className="share-link-row share-link-actions">
                       <button type="button" className="btn secondary" onClick={handleRegenerate} disabled={saving}>
                         Regenerate link
                       </button>
@@ -190,7 +190,7 @@ export default function SharePrototypeModal({ prototype, onClose }) {
                 <p className="muted" style={{ fontSize: 13, margin: "0 20px 12px" }}>
                   Opens this prototype inside Review Desk. The person must sign in first.
                 </p>
-                <div style={{ display: "flex", gap: 8, marginLeft: "20px" }}>
+                <div className="share-link-row">
                   <input type="text" readOnly value={loginUrl} onFocus={(e) => e.target.select()}
                     style={{ flex: 1, padding: "10px 10px", borderRadius: 6, border: "1px solid var(--border, #e5e7eb)", fontSize: 14, color: "rgb(93 90 90)" }} />
                   <CopyButton text={loginUrl} />

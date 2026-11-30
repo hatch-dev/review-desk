@@ -123,7 +123,12 @@ export function PrototypeCard({ p, clientName, isAdmin, onEdit, onDelete, onRevi
       <div className="proto-card-body">
         <div className="proto-card-title-row">
           <span className="proto-card-title" title={p.name}>{p.name}</span>
-          <PrototypeStatusBadge status={p.status} />
+          <span className="proto-card-title-actions">
+            <PrototypeStatusBadge status={p.status} />
+            {isAdmin && (
+              <RowActionsMenu onEdit={onEdit} onDelete={onDelete} />
+            )}
+          </span>
         </div>
 
         {(clientName || p.clientName) && <div className="proto-card-project">{clientName || p.clientName}</div>}
@@ -131,9 +136,6 @@ export function PrototypeCard({ p, clientName, isAdmin, onEdit, onDelete, onRevi
 
         <div className="proto-card-footer">
           <span className="proto-card-date">{formatDate(p.createdAt)}</span>
-          {isAdmin && (
-            <RowActionsMenu onEdit={onEdit} onDelete={onDelete} />
-          )}
         </div>
 
         <div className="proto-card-btn-row">

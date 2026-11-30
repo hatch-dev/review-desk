@@ -425,26 +425,37 @@ export default function DataTable({
       ) : (
         <div className="data-table-cards">
           {pageRows.length ? (
-            pageRows.map((row) => (
-              <div
-                className={`data-card${rowClassName ? ` ${rowClassName(row)}` : ""}`}
-                key={row[keyField]}
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
-                style={onRowClick ? { cursor: "pointer" } : undefined}
-              >
-                <div className="data-card-fields">
-                  {cardUnits.map((unit, i) =>
-                    unit.type === "group" ? (
-                      <div className="data-card-group" key={`${unit.groupKey}-${i}`}>
-                        {unit.cols.map((col) => renderCardField(col, row))}
-                      </div>
-                    ) : (
-                      renderCardField(unit.col, row)
-                    )
-                  )}
+            pageRows.map((row) => {
+              // A three-dots (⋮) actions menu is pinned to the card's top-right
+              // corner instead of sitting in the field flow at the bottom.
+              const menuCol = columns.find((col) => col.render && col.render(row)?.type === RowActionsMenu);
+              const menuNode = menuCol ? menuCol.render(row) : null;
+              const fieldCols = (cols) => (menuCol ? cols.filter((c) => c !== menuCol) : cols);
+              return (
+                <div
+                  className={`data-card${menuCol ? " has-card-menu" : ""}${rowClassName ? ` ${rowClassName(row)}` : ""}`}
+                  key={row[keyField]}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  style={onRowClick ? { cursor: "pointer" } : undefined}
+                >
+                  {menuNode && <div className="data-card-menu">{menuNode}</div>}
+                  <div className="data-card-fields">
+                    {cardUnits.map((unit, i) => {
+                      if (unit.type === "group") {
+                        const cols = fieldCols(unit.cols);
+                        if (!cols.length) return null;
+                        return (
+                          <div className="data-card-group" key={`${unit.groupKey}-${i}`}>
+                            {cols.map((col) => renderCardField(col, row))}
+                          </div>
+                        );
+                      }
+                      return unit.col === menuCol ? null : renderCardField(unit.col, row);
+                    })}
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           ) : (
             <div className="empty">{emptyMessage}</div>
           )}

@@ -128,7 +128,7 @@ async function main() {
       projectId: project1.id,
       name: "Q2 Product Launch",
       description: "Launch push across social + email for the new AI workflow feature.",
-      objective: "Lead_Generation",
+      objective: "LeadGen",
       status: "Active",
       startDate: new Date("2026-04-01"),
       endDate: new Date("2026-06-30"),
@@ -140,6 +140,7 @@ async function main() {
   // PROMOTIONS
   const promo1 = await prisma.promotion.create({
     data: {
+      projectId: project1.id,
       campaignId: campaign1.id,
       typeId: socialType.id,
       title: "AI Workflow Launch",
@@ -150,6 +151,7 @@ async function main() {
 
   const promo2 = await prisma.promotion.create({
     data: {
+      projectId: project1.id,
       campaignId: campaign1.id,
       typeId: emailType.id,
       title: "April Newsletter",
@@ -211,7 +213,7 @@ async function main() {
 }
 
 main()
-  .catch(console.error)
+  .catch((e) => { console.error(e); process.exitCode = 1; })
   .finally(() => prisma.$disconnect());
 
 // const { PrismaClient } = require("@prisma/client");

@@ -89,6 +89,11 @@ function AutoHeightHtmlPreview({ htmlCode, url }) {
 // promotion page, just with no edit/upload/delete affordances.
 function CreativePreview({ version }) {
   if (!version) return <div className="preview"><div className="empty">No creative uploaded yet.</div></div>;
+  // A file-based version without a stored URL would render <img src=""> (broken
+  // image + the browser re-requests the page) — show an empty state instead.
+  if (["image", "video", "pdf"].includes(version.fileType) && !version.url) {
+    return <div className="preview"><div className="empty">This file is not available.</div></div>;
+  }
 
   if (version.fileType === "html") {
     return (

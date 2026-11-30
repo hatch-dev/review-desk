@@ -5022,6 +5022,19 @@ button.seo-indicator-link:hover {
 
 
 /* ── Rich-text feedback comments (matches live) ── */
+/* Same look as .field, but deliberately NOT .field — see PromotionDetailPage. */
+.comment-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.comment-field-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #000;
+}
+
 .comment-body {
   font-size: 14px;
 }
@@ -5769,6 +5782,246 @@ header.topbar.p-topbar {
 
   .version-item-actions .btn {
     min-height: 32px;
+  }
+}
+
+/* Admins page: search + sort select wrap on phones (sort was cut off) */
+@media (max-width: 600px) {
+  .admins-page .section-title.with-action .toolbar {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .admins-page .section-title.with-action .toolbar > * {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+}
+
+/* Calendar header buttons (Filters / Projects / project select) were a
+   460px non-wrapping row on phones — let them wrap. */
+.calendar-head-btn {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .calendar-head-btn {
+    gap: 10px;
+    width: 100%;
+  }
+
+  .calendar-head-btn > * {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+}
+
+/* Login error message */
+.login-error {
+  padding: 10px 12px;
+  border: 1px solid #f5c2c2;
+  border-radius: 8px;
+  background: #fdecec;
+  color: var(--danger);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* ── 9d. Grid cards: three-dots (⋮) menu pinned to the top-right ──────── */
+.data-card.has-card-menu {
+  position: relative;
+}
+
+.data-card-menu {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  line-height: 0;
+}
+
+/* keep the first row of the card clear of the ⋮ button */
+.data-card.has-card-menu .data-card-fields > :first-child {
+  padding-right: 34px;
+}
+
+.proto-card-title-row {
+  min-width: 0;
+}
+
+.proto-card-title {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.proto-card-title-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* ── 9e. Modals & popups: never wider than the screen ───────────────── */
+.modal {
+  max-width: min(850px, 100%);
+  min-width: 0;
+}
+
+.modal-head {
+  gap: 12px;
+}
+
+.modal-head > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.modal-head > button,
+.modal-head .icon-btn {
+  flex-shrink: 0;
+}
+
+.modal-body,
+.modal-body > * {
+  min-width: 0;
+}
+
+.modal-body input,
+.modal-body select,
+.modal-body textarea {
+  max-width: 100%;
+}
+
+.modal .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.modal-foot {
+  flex-wrap: wrap;
+}
+
+/* The floating feedback button sat on top of modal footers (e.g. Save)
+   on phones — hide it while any modal is open. */
+body:has(.modal-backdrop) .feedback-fab,
+body:has(.modal-backdrop) .feedback-popup {
+  display: none;
+}
+
+/* File pickers (promotion / creative option upload): the native file
+   input has a wide intrinsic minimum, so let it shrink. */
+.file-row,
+.file-row-with-caption {
+  min-width: 0;
+}
+
+.file-row input[type="file"] {
+  min-width: 0;
+  width: 100%;
+}
+
+.file-row .remove-file-row {
+  flex-shrink: 0;
+}
+
+.content-editor-head > :first-child {
+  min-width: 0;
+}
+
+/* Admin modal → "Assign Clients" picker: rows wrap instead of scrolling sideways */
+.search-box.admin-client-picker-search {
+  width: auto;
+}
+
+.admin-client-picker-list {
+  overflow-x: hidden;
+}
+
+.admin-client-picker-row {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  min-width: 0;
+}
+
+.admin-client-picker-row .row-title,
+.admin-client-picker-row .muted {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-client-picker-row .badge {
+  white-space: normal;
+  max-width: 100%;
+}
+
+/* Share modals (campaign / promotion / prototype) */
+.modal.share-modal {
+  width: 55%;
+  max-width: 55%;
+}
+
+.share-link-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 20px;
+  min-width: 0;
+}
+
+.share-link-row input {
+  min-width: 0;
+}
+
+.share-link-row > .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.share-link-actions {
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1100px) {
+  .modal.share-modal {
+    width: 100%;
+    max-width: 640px;
+  }
+}
+
+@media (max-width: 640px) {
+  .modal .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+
+  .modal-head,
+  .modal-body,
+  .modal-foot {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .share-link-row {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Link field on its own line, Copy button full width below it */
+  .share-link-row:not(.share-link-actions) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .share-link-row:not(.share-link-actions) input {
+    width: 100%;
+  }
+
+  .share-link-row > .btn,
+  .modal-foot > .btn {
+    flex: 1 1 auto;
+    justify-content: center;
   }
 }
 

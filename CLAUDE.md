@@ -16,9 +16,13 @@ cd frontend && npm run dev    # http://localhost:5173/review-desk/
 - DB schema changes: add a Prisma migration; apply with `npx prisma migrate deploy`. Never edit an applied migration (checksum).
 - Background token-refresh / scheduled-post jobs are commented out in `backend/server.js` for local dev — re-enable before deploying.
 
+## Testing
+
+See `qa/README.md`. Short version: `cd backend && npm test` (unit), `npm run test:api` (needs `npm run test:db:setup` + `npm run test:server`), `cd frontend && npm test` (Vitest), `npm run test:e2e` (Playwright, isolated stack on :4011/:5180 — never the real DB, e-mail or S3). Test cases + results: `qa/review-desk-test-cases.xlsx`.
+
 ## Git & CI/CD
 
-- Work on a feature branch, open a PR into `main`. CI (`.github/workflows/ci.yml`) builds the frontend and validates the backend on every push/PR.
+- Commit directly on `main` (no feature branches / PRs). Always show the summary and get an explicit yes before `git push origin main`. CI (`.github/workflows/ci.yml`) runs unit tests, builds the frontend and validates the backend on every push.
 - Deploy is manual: Actions → **Deploy (cPanel / FTP)** → choose frontend/backend, run with *dry run* first.
 - Never commit: `.env` / `.envu`, DB dumps (`*.sql` except `backend/002_seed.sql` and migrations, `*.dump`, `*.zip`), `backend/uploads/` contents, `frontend/dist/`, `node_modules/`. Backups live outside the repo in `Downloads\review-desk-backups\`.
 

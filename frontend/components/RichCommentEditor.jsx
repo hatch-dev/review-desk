@@ -14,7 +14,7 @@ const TOOLBAR = [
 // Drop-in replacement for a <textarea ref>: the ref exposes `.value`
 // (get/set, sanitized HTML), `.text`, `.focus()` and `.scrollIntoView()`.
 export const RichCommentEditor = forwardRef(function RichCommentEditor(
-  { initialValue = "", onChange, placeholder = "Add feedback or context", minHeight = 90, autoFocus = false },
+  { initialValue = "", onChange, placeholder = "Add feedback or context", minHeight = 90, autoFocus = false, labelledBy },
   ref
 ) {
   const surfaceRef = useRef(null);
@@ -125,6 +125,9 @@ export const RichCommentEditor = forwardRef(function RichCommentEditor(
         suppressContentEditableWarning
         role="textbox"
         aria-multiline="true"
+        // Accessible name: an external label id when given, else the placeholder.
+        aria-labelledby={labelledBy}
+        aria-label={labelledBy ? undefined : placeholder}
         data-placeholder={placeholder}
         style={{ minHeight }}
         onInput={emitChange}

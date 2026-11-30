@@ -9,23 +9,18 @@ const SECRET = process.env.JWT_SECRET || "dev_secret";
 // POST /api/auth/login
 router.post("/login", async (req, res) => {
   try {
-  console.log("Login request:", req.body);
-
+  // Never log req.body or the user row here — they contain the plaintext
+  // password and the password hash.
   const email = req.body.email?.trim().toLowerCase();
   const password = req.body.password;
 
   if (!email || !password) {
-    console.log("Missing fields");
     return res.status(400).json({ error: "Email and password required" });
   }
-
-  console.log("Finding user:", email);
 
   const user = await prisma.user.findFirst({
     where: { email: email },
   });
-
-  console.log("User result:", user);
 
   if (!user) {
     return res.status(401).json({ error: "Invalid email or password" });
@@ -34,14 +29,11 @@ router.post("/login", async (req, res) => {
   let isValidPassword = false;
 
   if (user.password && user.password.startsWith("$2")) {
-    console.log("Using bcrypt");
     isValidPassword = await bcrypt.compare(password, user.password);
   } else {
-    console.log("Using plain password");
+    // Legacy rows that were stored before hashing was introduced.
     isValidPassword = password === user.password;
   }
-
-  console.log("Password match:", isValidPassword);
 
   if (!isValidPassword) {
     return res.status(401).json({ error: "Invalid email or password" });

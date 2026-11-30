@@ -62,7 +62,7 @@ function CampaignHead({ campaign, project }) {
 }
 
 // Drag-and-drop reorder for the promotions table (admin only).
-function ReorderablePromotionsTable({ promotions, navigate, onEdit, onShare, onDelete, onReorder }) {
+function ReorderablePromotionsTable({ promotions, navigate, onEdit, onShare, onDelete, onReorder, emptyMessage = "No promotions linked to this campaign yet." }) {
   const [order, setOrder] = useState(promotions);
   const [dragId, setDragId] = useState(null);
 
@@ -94,7 +94,7 @@ function ReorderablePromotionsTable({ promotions, navigate, onEdit, onShare, onD
   if (!order.length) {
     return (
       <div className="panel data-table-wrap">
-        <div className="empty" style={{ padding: 20 }}>No promotions linked to this campaign yet.</div>
+        <div className="empty" style={{ padding: 20 }}>{emptyMessage}</div>
       </div>
     );
   }
@@ -270,6 +270,11 @@ export default function CampaignDetailPage() {
   const todayPromotions = allPromotions.filter((p) => getPromotionPhase(p) === "today");
   const upcomingPromotions = allPromotions.filter((p) => getPromotionPhase(p) === "upcoming");
   const pastPromotions = allPromotions.filter((p) => getPromotionPhase(p) === "past");
+  // The Upcoming tab used to say "No promotions linked" even when the campaign
+  // had promotions on the Today/Past tabs (while the header said "2 promotions linked").
+  const upcomingEmptyMessage = allPromotions.length
+    ? "No upcoming promotions — check the Today or Past tab."
+    : "No promotions linked to this campaign yet.";
   // Default to the "Today" tab when there's anything to show there, else "Upcoming".
   const activePromotionTab = promotionTab || (todayPromotions.length > 0 ? "today" : "upcoming");
   const isAdmin = isAdminRole(state.session?.role);
@@ -485,6 +490,7 @@ export default function CampaignDetailPage() {
           onShare={(promo) => setSharePromo(promo)}
           onDelete={handleDeletePromotion}
           onReorder={handleReorderPromotions}
+          emptyMessage={upcomingEmptyMessage}
         />
       ) : (
         <DataTable
@@ -511,7 +517,7 @@ export default function CampaignDetailPage() {
           ]}
           data={upcomingPromotions}
           itemLabel="promotions"
-          emptyMessage="No promotions linked to this campaign yet."
+          emptyMessage={upcomingEmptyMessage}
         />
       )}
 

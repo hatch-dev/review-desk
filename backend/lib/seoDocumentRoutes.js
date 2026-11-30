@@ -25,7 +25,10 @@ const storage = require("./seoDocumentStorage");
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: DOCUMENT_MAX_BYTES, files: 1, fields: 10, fieldSize: 64 * 1024 },
+  // +1 byte: multer also rejects a file of exactly `fileSize` bytes, so give it
+  // one byte of headroom and let validateDocumentFile() enforce the real limit
+  // (exactly DOCUMENT_MAX_MB is allowed, anything larger gets 413 FILE_TOO_LARGE).
+  limits: { fileSize: DOCUMENT_MAX_BYTES + 1, files: 1, fields: 10, fieldSize: 64 * 1024 },
 });
 
 function toInt(value) {
