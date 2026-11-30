@@ -1,19 +1,14 @@
 -- Users
--- Users
-INSERT INTO users (id, name, email, password, role, company) VALUES
-  -- Super Admin
-  ('user-superadmin', 'Super Admin', 'superadmin@reviewdesk.local', 'superadmin123', 'super_admin', NULL),
 
-  -- Admin
-  ('user-admin', 'Admin Team', 'admin@reviewdesk.local', 'password', 'admin', NULL),
-
-  -- Clients
-  ('user-cognesense', 'Cognesense Client', 'client@cognesense.com', 'password', 'client', 'Cognesense'),
-  ('user-northstar', 'Northstar Marketing', 'marketing@northstar.example', 'password', 'client', 'Northstar Labs')
-
+INSERT INTO users (name, email, password, role, company) VALUES
+  ('Super Admin', 'superadmin@promodash.local', 'superadmin123', 'super_admin', NULL),
+  ('Admin Team', 'admin@promodash.local', 'password', 'admin', NULL),
+  ('Cognesense Client', 'client@cognesense.com', 'password', 'client', 'Cognesense'),
+  ('Northstar Marketing', 'marketing@northstar.example', 'password', 'client', 'Northstar Labs')
 ON CONFLICT (email) DO NOTHING;
 
 -- Promotion Types
+
 INSERT INTO promotion_types (id, name, description) VALUES
   ('social', 'Social Media Campaign', 'Banners, captions, and post creatives for social profiles.'),
   ('email',  'Email Campaign',        'PDF or image previews for email blast approvals.')

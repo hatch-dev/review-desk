@@ -1,0 +1,85 @@
+/* ═════ SEO Project → Technical SEO ═════ */
+
+.tech-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.tech-breakdown {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.tech-breakdown li {
+  display: grid;
+  grid-template-columns: 130px 1fr 48px;
+  align-items: center;
+  gap: 8px;
+}
+
+.tech-breakdown li strong {
+  text-align: right;
+}
+
+.tech-breakdown-label {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tech-breakdown-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.tech-breakdown-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.tech-issue-title {
+  display: inline-block;
+  min-width: 140px;
+}
+
+.tech-cell-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 260px;
+  font-size: 13px;
+  word-break: break-word;
+}
+
+.tech-chain {
+  margin: 0 0 10px;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.tech-chain li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tech-chain-url {
+  word-break: break-all;
+}

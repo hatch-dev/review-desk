@@ -1,6 +1,7 @@
 const { Router } = require("express");
 const prisma = require("../db/prisma");
 const { requireAuth } = require("../middleware/auth");
+const { notify, getAssignedAdminAndSuperAdmins } = require("../lib/notify");
 
 const commentsRouter = Router();
 
@@ -35,7 +36,7 @@ commentsRouter.get("/", requireAuth, async (req, res) => {
 
 // POST /api/comments
 commentsRouter.post("/", requireAuth, async (req, res) => {
-  const { promotionId, body } = req.body;
+  const { promotionId, body, silent } = req.body;
   if (!promotionId || !body) return res.status(400).json({ error: "promotionId and body required" });
   try {
     const comment = await prisma.comment.create({
@@ -48,6 +49,54 @@ commentsRouter.post("/", requireAuth, async (req, res) => {
       },
     });
     res.status(201).json(mapComment(comment));
+
+    // silent=true means this is a system-generated action note (e.g. "Sent this
+    // promotion for approval.") auto-posted alongside a status change — the status
+    // change itself already sends the relevant email, so skip the duplicate
+    // "new comment" notification here. Real user-typed comments still notify.
+    if (silent) return;
+
+    // Notify the other side of the conversation.
+    try {
+      const promotion = await prisma.promotion.findUnique({
+        where: { id: comment.promotionId },
+        include: { campaign: { include: { project: true } } },
+      });
+      if (promotion) {
+        const project = promotion.campaign?.project;
+        if (req.user.role === "client") {
+          const { recipients } = await getAssignedAdminAndSuperAdmins(promotion.campaign?.projectId);
+          notify({
+            recipients,
+            type: "comment_added",
+            title: "New client comment",
+            message: `${req.user.name} commented on "${promotion.title}".`,
+            commentBody: comment.body, 
+            promotionId: promotion.id,
+            projectId: promotion.campaign?.projectId,
+            link: `/promotions/${promotion.id}`,
+          });
+        } else {
+          console.log("[DEBUG] Comment by:", req.user.role, req.user.email);
+          console.log("[DEBUG] Promotion's project:", project?.id, project?.name);
+          console.log("[DEBUG] project.clientUsers:", project?.clientUsers);
+          if (project?.clientUsers?.length) {
+            notify({
+              recipients: project.clientUsers.map((email) => ({ email, role: "client" })),
+              type: "comment_added",
+              title: "New comment on your promotion",
+              message: `${req.user.name} commented on "${promotion.title}".`,
+              commentBody: comment.body,
+              promotionId: promotion.id,
+              projectId: project.id,
+              link: `/promotions/${promotion.id}`,
+            });
+          }
+        }
+      }
+    } catch (notifyErr) {
+      console.error("[notify] comment_added failed:", notifyErr.message);
+    }
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Server error" });

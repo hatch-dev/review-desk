@@ -1,6 +1,6 @@
-# PromoDash Server
+# Review Desk Server
 
-Express + Prisma + PostgreSQL backend for the PromoDash promotion approval platform.
+Express + Prisma + PostgreSQL backend for the Review Desk promotion approval platform.
 
 ## Setup
 
@@ -19,8 +19,8 @@ npm run dev
 
 | Role        | Email                          | Password       |
 |-------------|-------------------------------|----------------|
-| Super Admin | superadmin@promodash.local    | superadmin123  |
-| Admin       | admin@promodash.local         | password       |
+| Super Admin | superadmin@rd.local          | superadmin123  |
+| Admin       | admin@rd.local               | password       |
 | Client      | client@cognesense.com         | password       |
 
 ## Role Hierarchy

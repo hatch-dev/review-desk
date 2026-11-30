@@ -50,4 +50,17 @@ function requireRoles(allowedRoles = []) {
   };
 }
 
-module.exports = { requireAuth, requireAdmin, requireSuperAdmin, requireFullAdmin, requireRoles };
+// NOTE: the Access Level lives in the JWT issued at login, so a change made
+// by a super_admin only takes effect the next time that admin logs back in.
+function requireAccessLevel(...allowedLevels) {
+  return (req, res, next) => {
+    const role = req.user?.role;
+    if (role === "super_admin" || role !== "admin") return next();
+    if (!allowedLevels.includes(req.user.accessLevel)) {
+      return res.status(403).json({ error: "Your access level does not permit this action" });
+    }
+    next();
+  };
+}
+
+module.exports = { requireAuth, requireAdmin, requireSuperAdmin, requireFullAdmin, requireRoles, requireAccessLevel };

@@ -1,0 +1,135 @@
+name: Deploy (cPanel / FTP)
+
+# Controlled deployment: runs ONLY when started by hand from the Actions tab
+# (Actions → "Deploy (cPanel / FTP)" → Run workflow). Start with dry_run = true
+# to see exactly what would be uploaded/deleted.
+#
+# One-time setup in GitHub → Settings → Secrets and variables → Actions:
+#   Secrets:    FTP_SERVER, FTP_USERNAME, FTP_PASSWORD
+#   Variables:  FTP_FRONTEND_DIR  e.g. /public_html/review-desk/   (must end with /)
+#               FTP_BACKEND_DIR   e.g. /review-desk-api/            (must end with /)
+#               FTP_PROTOCOL      optional: ftps (default) | ftp | ftps-legacy
+# Optional: Settings → Environments → "production" → add required reviewers
+# so every deploy needs an approval click.
+#
+# Safety:
+#   - The server's .env and uploads/ are never uploaded or deleted.
+#   - Sync only deletes files that a previous run of this workflow uploaded
+#     (tracked in a state file on the server). The FIRST run deletes nothing,
+#     so existing files such as .htaccess stay untouched.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: What to deploy
+        type: choice
+        options: [frontend, backend, both]
+        default: frontend
+      dry_run:
+        description: Dry run (show changes, upload nothing)
+        type: boolean
+        default: true
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Deploy frontend
+    if: inputs.target == 'frontend' || inputs.target == 'both'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install & build (uses frontend/.env.production)
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          grep -q '/review-desk/assets/' dist/index.html
+
+      - name: Upload frontend/dist via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
+          local-dir: frontend/dist/
+          server-dir: ${{ vars.FTP_FRONTEND_DIR }}
+          state-name: .ftp-deploy-frontend-state.json
+          dry-run: ${{ inputs.dry_run }}
+
+  backend:
+    name: Deploy backend
+    if: inputs.target == 'backend' || inputs.target == 'both'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Upload backend source via FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
+          local-dir: backend/
+          server-dir: ${{ vars.FTP_BACKEND_DIR }}
+          state-name: .ftp-deploy-backend-state.json
+          dry-run: ${{ inputs.dry_run }}
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+            .env
+            .env.*
+            .envu
+            uploads/**
+            tmp/**
+
+      # cPanel "Setup Node.js App" (Passenger) restarts the app when
+      # tmp/restart.txt changes. Uses its own state file so it can never
+      # delete the backend files uploaded above.
+      - name: Prepare restart trigger
+        if: ${{ !inputs.dry_run }}
+        run: |
+          mkdir -p restart/tmp
+          date -u +%Y-%m-%dT%H:%M:%SZ > restart/tmp/restart.txt
+
+      - name: Restart Node.js app (touch tmp/restart.txt)
+        if: ${{ !inputs.dry_run }}
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
+          local-dir: restart/
+          server-dir: ${{ vars.FTP_BACKEND_DIR }}
+          state-name: .ftp-deploy-restart-state.json
+
+      - name: Manual steps reminder
+        run: |
+          {
+            echo "### Backend uploaded"
+            echo ""
+            echo "FTP cannot run commands on the server. If this deploy changed:"
+            echo "- **backend/package.json** → cPanel → Setup Node.js App → *Run NPM Install*"
+            echo "- **backend/prisma/migrations** → cPanel Terminal (in the app folder): \`npx prisma migrate deploy\`"
+            echo ""
+            echo "Then restart the app from Setup Node.js App if it did not pick up the change."
+          } >> "$GITHUB_STEP_SUMMARY"

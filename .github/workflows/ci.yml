@@ -1,0 +1,92 @@
+name: CI
+
+# Build checks on every push and pull request. Nothing is deployed here —
+# deployment is the separate, manually triggered "Deploy (cPanel / FTP)" workflow.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Uses frontend/.env.production (public URLs only), so the bundle is
+      # identical to what gets deployed to cloud.hatch2web.com/review-desk.
+      - name: Build
+        run: npm run build
+
+      - name: Check build output
+        run: |
+          test -f dist/index.html
+          grep -q '/review-desk/assets/' dist/index.html || { echo "dist/index.html is not built for the /review-desk/ base path"; exit 1; }
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 14
+
+  backend:
+    name: Backend checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Dummy value: Prisma validate/generate need the variable to exist,
+      # CI never connects to a database.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      # --ignore-scripts: we only validate/syntax-check here, so skip native
+      # builds (bcrypt, sharp) and the large ffmpeg-static binary download.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Validate Prisma schema
+        run: npx prisma validate
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Syntax-check all backend JavaScript
+        run: |
+          set -e
+          count=0
+          while IFS= read -r -d '' f; do
+            node --check "$f"
+            count=$((count + 1))
+          done < <(find . -path ./node_modules -prune -o -name '*.js' -print0)
+          echo "Syntax OK: $count files"

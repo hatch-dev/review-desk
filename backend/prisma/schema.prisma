@@ -13,10 +13,41 @@ model User {
   email     String   @unique
   password  String
   role      Role
+  accessLevel   AdminAccessLevel?   @map("access_level") // only for admin users
   company   String?
+  notificationsEnabled Boolean  @default(true) @map("notifications_enabled")
   createdAt DateTime @default(now()) @map("created_at")
 
+  assignedProjects Project[]  @relation("ProjectAdmin")
+  createdCampaigns Campaign[] @relation("CampaignCreator")
+  managedClients   Client[]   @relation("ClientAdmin")
+  projectAdminOf   ProjectAdmin[]
+  clientAdminOf    ClientAdmin[]
+  prototypes       Prototype[]
+  linkedInAccountsConnected  LinkedInAccount[] @relation("LinkedInAccountConnector")
+  instagramAccountsConnected InstagramAccount[] @relation("InstagramAccountConnector")
+  facebookAccountsConnected  FacebookAccount[] @relation("FacebookAccountConnector")
+  twitterAccountsConnected   TwitterAccount[] @relation("TwitterAccountConnector")
+  searchConsoleConnections   SeoSearchConsoleConnection[] @relation("SearchConsoleConnector")
+  searchConsoleOAuthGrants   SeoSearchConsoleOAuthGrant[]
+  seoDocumentsUploaded       SeoDocument[] @relation("SeoDocumentUploader")
+  seoGoogleAccountsConnected SeoGoogleAccount[] @relation("SeoGoogleAccountConnector")
   @@map("users")
+}
+
+model Notification {
+  id             Int      @id @default(autoincrement())
+  recipientEmail String   @map("recipient_email")
+  recipientRole  String   @map("recipient_role")
+  type           String
+  title          String
+  message        String
+  promotionId    Int?     @map("promotion_id")
+  projectId      Int?     @map("project_id")
+  isRead         Boolean  @default(false) @map("is_read")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@map("notifications")
 }
 
 model PromotionType {
@@ -35,62 +66,491 @@ model Client {
   email     String   @unique
   password  String
   company   String?
+  logo      String? // company logo URL (S3), set once when the client is created/edited and
+                     // reused everywhere their promotions are previewed — never asked for again
+  adminId   Int?     @map("admin_id")
   createdAt DateTime @default(now()) @map("created_at")
 
+  admin    User?     @relation("ClientAdmin", fields: [adminId], references: [id], onDelete: SetNull)
+  projects Project[]
+  projectClientOf ProjectClient[]
+
+  // A client may now be managed by MULTIPLE admins. `adminId` above stays in
+  // place as the "primary" admin (used for legacy display/filtering and as a
+  // sane default), while this join table holds the full set of managers.
+  clientAdmins ClientAdmin[]
+
+  // Prototypes are their own workstream, separate from Projects — a client
+  // can be given prototypes directly without ever having a project. `prototypes`
+  // below are the ones this client "owns" (Prototype.clientId), while
+  // `prototypeClientOf` covers additional clients an existing prototype has
+  // been *shared*/given access to (mirrors the project/projectClients pattern).
+  prototypes       Prototype[]
+  prototypeClientOf PrototypeClient[]
+
+
+  // LinkedIn accounts connected for this client (a client can connect more
+  // than one LinkedIn login, each of which may admin several Company Pages).
+  linkedInAccounts LinkedInAccount[]
+
+  // Instagram Business/Creator accounts connected for this client via Meta's
+  // Instagram Business Login. A client can connect more than one account.
+  instagramAccounts InstagramAccount[]
+
+  // Facebook Login for Business connections for this client — each one is a
+  // person's Facebook login, which may in turn admin several Facebook Pages
+  // (see FacebookAccount/FacebookPage below). Mirrors linkedInAccounts.
+  facebookAccounts FacebookAccount[]
+
+  // Twitter/X accounts connected for this client via OAuth 2.0 + PKCE. A
+  // client can connect more than one X login (e.g. different marketing
+  // staff), each surfaced separately in the UI — mirrors instagramAccounts
+  // (X has no "Company Page" concept, so there's no equivalent of
+  // LinkedInPage/FacebookPage here: posts always go out as the connected
+  // X account itself).
+  twitterAccounts TwitterAccount[]
+
+  // SEO Dashboard (see SEO models at the bottom of this file).
+  seoDashboardClient SeoDashboardClient?
+  seoProjects SeoProject[]
+  searchConsoleConnections SeoSearchConsoleConnection[]
+  seoGoogleAccounts SeoGoogleAccount[]
+  seoDocuments SeoDocument[]
   @@map("clients")
 }
+
+// Join table: which admins (users with role "admin") manage a given client.
+model ClientAdmin {
+  id        Int      @id @default(autoincrement())
+  clientId  Int      @map("client_id")
+  adminId   Int      @map("admin_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  admin  User   @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, adminId])
+  @@map("client_admins")
+}
+
+// One "Connect LinkedIn" login for a client — stores the OAuth tokens
+// used to act on that member's behalf. A client can connect more than
+// one LinkedIn login (e.g. different marketing staff), each surfaced
+// separately in the UI.
+model LinkedInAccount {
+  id       Int @id @default(autoincrement())
+  clientId Int @map("client_id")
+
+  // The LinkedIn member's own id/URN — used as author when posting to
+  // "My Profile" instead of a Company Page.
+  memberUrn  String  @map("member_urn")
+  memberName String? @map("member_name")
+
+  // Tokens are stored encrypted (see lib/linkedinCrypto.js) — never in
+  // plaintext, never sent back to the frontend.
+  accessTokenEnc  String    @map("access_token_enc")
+  refreshTokenEnc String?   @map("refresh_token_enc")
+  accessExpiresAt DateTime  @map("access_expires_at")
+  refreshExpiresAt DateTime? @map("refresh_expires_at")
+
+  connectedById Int?     @map("connected_by")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  client      Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  connectedBy User?         @relation("LinkedInAccountConnector", fields: [connectedById], references: [id], onDelete: SetNull)
+  pages       LinkedInPage[]
+
+  @@unique([clientId, memberUrn])
+  @@index([clientId])
+  @@map("linkedin_accounts")
+}
+
+// A Company Page the connected LinkedIn login is authorized to post to.
+// Synced from LinkedIn's Organization Access Control API — never entered
+// by hand — so it always reflects the member's real, current access.
+model LinkedInPage {
+  id                Int    @id @default(autoincrement())
+  linkedInAccountId Int    @map("linkedin_account_id")
+
+  organizationUrn String  @map("organization_urn")
+  pageName        String  @map("page_name")
+  logoUrl         String? @map("logo_url")
+  role            String // e.g. ADMINISTRATOR, CONTENT_ADMINISTRATOR — as returned by LinkedIn
+
+  // Set false (not deleted) when a periodic re-sync finds the member no
+  // longer has this page's access, so past posts still resolve their page.
+  isActive Boolean @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  linkedInAccount LinkedInAccount @relation(fields: [linkedInAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([linkedInAccountId, organizationUrn])
+  @@index([linkedInAccountId])
+  @@map("linkedin_pages")
+}
+
+// One connected Instagram Business/Creator account for a client, obtained
+// via Meta's Instagram Business Login (Instagram API with Instagram Login).
+// Each OAuth grant covers exactly one Instagram professional account, so a
+// client with several accounts connects each one separately — this model
+// mirrors LinkedInAccount above and never stores the plaintext Meta token.
+model InstagramAccount {
+  id       Int @id @default(autoincrement())
+  clientId Int @map("client_id")
+
+  // Instagram-scoped user id returned by Meta — used as the {ig-user-id}
+  // path segment for every publish call made with this account's token.
+  igUserId          String  @map("ig_user_id")
+  username          String?
+  accountName       String? @map("account_name")
+  profilePictureUrl String? @map("profile_picture_url")
+  accountType       String? @map("account_type") // BUSINESS or CREATOR, as returned by Meta
+
+  // Token is stored encrypted (see lib/instagramCrypto.js) — never in
+  // plaintext, never sent back to the frontend. Long-lived tokens last 60
+  // days and are refreshed on a schedule (lib/instagramTokenRefresh.js).
+  accessTokenEnc String   @map("access_token_enc")
+  tokenExpiresAt DateTime @map("token_expires_at")
+
+  connectedById Int?     @map("connected_by")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  client      Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  connectedBy User?       @relation("InstagramAccountConnector", fields: [connectedById], references: [id], onDelete: SetNull)
+  promotions  Promotion[]
+
+  @@unique([clientId, igUserId])
+  @@index([clientId])
+  @@map("instagram_accounts")
+}
+
+// One "Connect Facebook" login for a client, obtained via Meta's Facebook
+// Login for Business OAuth flow — mirrors LinkedInAccount. A client can
+// connect more than one Facebook login, each of which may admin several
+// Facebook Pages (see FacebookPage below).
+model FacebookAccount {
+  id       Int @id @default(autoincrement())
+  clientId Int @map("client_id")
+
+  // The Facebook user's own id — never used to post directly (posts always
+  // go through a Page + that Page's own access token), only to identify/
+  // dedupe the login and to know whose accessToken to refresh.
+  fbUserId   String  @map("fb_user_id")
+  fbUserName String? @map("fb_user_name")
+
+  // Long-lived USER access token (~60 days), stored encrypted (see
+  // lib/facebookCrypto.js) — never in plaintext, never sent to the
+  // frontend. Only used server-side to re-sync Pages / refresh itself.
+  accessTokenEnc  String   @map("access_token_enc")
+  accessExpiresAt DateTime @map("access_expires_at")
+
+  connectedById Int?     @map("connected_by")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  client      Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  connectedBy User?          @relation("FacebookAccountConnector", fields: [connectedById], references: [id], onDelete: SetNull)
+  pages       FacebookPage[]
+
+  @@unique([clientId, fbUserId])
+  @@index([clientId])
+  @@map("facebook_accounts")
+}
+
+// A Facebook Page the connected login is authorized to publish to. Synced
+// from Meta's /me/accounts the moment the connection completes (and again
+// on manual "Refresh Pages") — never entered by hand. Mirrors LinkedInPage.
+model FacebookPage {
+  id                Int @id @default(autoincrement())
+  facebookAccountId Int @map("facebook_account_id")
+
+  pageId       String  @map("page_id")
+  pageName     String  @map("page_name")
+  category     String?
+  pictureUrl   String? @map("picture_url")
+
+  // Each Page has its OWN access token (distinct from the user token above)
+  // — this is what publish calls actually use. When derived from a
+  // long-lived user token, Meta issues these as effectively non-expiring,
+  // but they're still stored encrypted and re-synced defensively.
+  pageAccessTokenEnc String @map("page_access_token_enc")
+
+  // Set false (not deleted) when a re-sync finds the login no longer has
+  // this Page's access, so past posts still resolve their page.
+  isActive Boolean @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  facebookAccount FacebookAccount @relation(fields: [facebookAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([facebookAccountId, pageId])
+  @@index([facebookAccountId])
+  @@map("facebook_pages")
+}
+
+// One "Connect Twitter/X" login for a client, obtained via X's OAuth 2.0 +
+// PKCE user-context flow. A client can connect more than one X login, each
+// surfaced separately in the UI — mirrors InstagramAccount. X has no
+// "Company Page" concept (unlike LinkedIn/Facebook), so there's no
+// TwitterPage sibling model: posts always go out as this connected account
+// itself, and a promotion picks one of these directly (see
+// Promotion.twitterAccountId below), the same way it picks an
+// InstagramAccount.
+model TwitterAccount {
+  id       Int @id @default(autoincrement())
+  clientId Int @map("client_id")
+
+  // The X user id returned by GET /2/users/me — used as the account's
+  // stable identity (usernames can change, this can't).
+  twitterUserId   String  @map("twitter_user_id")
+  username        String? // handle, without the leading "@"
+  name            String?
+  profileImageUrl String? @map("profile_image_url")
+
+  // Tokens are stored encrypted (see lib/twitterCrypto.js) — never in
+  // plaintext, never sent back to the frontend. Requested with the
+  // "offline.access" scope so a refresh token is issued (see
+  // lib/twitterTokenRefresh.js); X rotates the refresh token on every use,
+  // so the stored one is always the most recent.
+  accessTokenEnc  String    @map("access_token_enc")
+  refreshTokenEnc String?   @map("refresh_token_enc")
+  accessExpiresAt DateTime  @map("access_expires_at")
+
+  // Set false (not deleted) when a refresh fails because the connection was
+  // revoked/expired — lets the UI ask for reconnection without losing this
+  // account's posting history (Promotion.twitterAccountId keeps resolving).
+  // "insufficient_scope" additionally covers the case where X's token
+  // exchange succeeded but didn't grant "tweet.write" — this happens when
+  // the X app's own "App permissions" setting is Read-only, in which case X
+  // silently drops write-capable scopes from the granted token instead of
+  // rejecting the authorization outright. See routes/twitter.js callback.
+  connectionStatus String @default("connected") @map("connection_status") // "connected" | "needs_reconnect" | "insufficient_scope"
+
+  // Space-separated scopes X actually granted (from the token response's
+  // `scope` field), NOT the scopes we requested — X can silently grant a
+  // subset when the app's own permission level doesn't allow the rest.
+  // Checked before every publish so a write-incapable token fails fast with
+  // a clear message instead of a raw 403 from X. Never contains a token.
+  grantedScopes String? @map("granted_scopes")
+
+  connectedById Int?     @map("connected_by")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  client      Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  connectedBy User?       @relation("TwitterAccountConnector", fields: [connectedById], references: [id], onDelete: SetNull)
+  promotions  Promotion[]
+
+  @@unique([clientId, twitterUserId])
+  @@index([clientId])
+  @@map("twitter_accounts")
+}
+
 
 model Project {
   id          Int         @id @default(autoincrement())
   name        String
-  client      String
+  client      String // legacy display label, kept in sync with clientRef.name
+  companyLogo String?     @map("company_logo") // denormalized copy of clientRef.logo, kept in
+                                                 // sync so every role (incl. client users) can
+                                                 // render it without a separate clients lookup
+  logo        String? // this project's OWN logo (S3 URL), set independently when the project is
+                       // created/edited. When present it overrides companyLogo for THIS project
+                       // only — every other project under the same client is unaffected.
+  clientId    Int?        @map("client_id")
   owner       String      @default("Growth Team")
   description String?
   clientUsers String[]    @default([]) @map("client_users")
+  adminId     Int?        @map("admin_id") // derived from clientRef.adminId, kept for fast filtering
   createdAt   DateTime    @default(now()) @map("created_at")
   promotions  Promotion[]
+  prototypes  Prototype[]
+  admin     User?      @relation("ProjectAdmin", fields: [adminId], references: [id])
+  clientRef Client?    @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  Campaign  Campaign[]
+
+  // Multiple admins / multiple clients may be assigned to a single project.
+  // `adminId` / `clientId` above stay in place as the "primary" admin/client
+  // (used for the legacy display fields and as sane defaults), while these
+  // join tables hold the full set of assignees.
+  projectAdmins  ProjectAdmin[]
+  projectClients ProjectClient[]
 
   @@map("projects")
 }
 
-model Promotion {
-  id               Int           @id @default(autoincrement())
-  projectId        Int           @map("project_id")
-  title            String
-  typeId           Int           @map("type")
-  scheduledDate    DateTime      @map("scheduled_date") @db.Date
-  status           Status        @default(Draft)
-  description      String?
-  subjectLine      String?       @map("subject_line")
-  contactList      String?       @map("contact_list")
-  captions         String[]      @default([])
-  currentVersionId Int?          @map("current_version_id")
-  createdAt        DateTime      @default(now()) @map("created_at")
+// Join table: which admins (users with role "admin") are assigned to a project.
+model ProjectAdmin {
+  id        Int      @id @default(autoincrement())
+  projectId Int      @map("project_id")
+  adminId   Int      @map("admin_id")
+  createdAt DateTime @default(now()) @map("created_at")
 
-  project          Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  type             PromotionType @relation(fields: [typeId], references: [id])
-  versions         Version[]
-  comments         Comment[]
-  currentVersion   Version?      @relation("CurrentVersion", fields: [currentVersionId], references: [id])
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  admin   User    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, adminId])
+  @@map("project_admins")
+}
+
+// Join table: which clients are assigned to a project.
+model ProjectClient {
+  id        Int      @id @default(autoincrement())
+  projectId Int      @map("project_id")
+  clientId  Int      @map("client_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  client  Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, clientId])
+  @@map("project_clients")
+}
+
+model Campaign {
+  id          Int                @id @default(autoincrement())
+  projectId   Int                @map("project_id")
+  name        String
+  description String?
+  objective   CampaignObjective? // Brand Awareness, Lead Gen, Engagement, Conversions, Retention, Other
+  status      CampaignStatus     @default(Draft) // Draft, Active, Paused, Completed, Archived
+  startDate   DateTime?          @map("start_date") @db.Date
+  endDate     DateTime?          @map("end_date") @db.Date
+  budget      Decimal?           @db.Decimal(12, 2)
+  channels    String[]           @default([]) // Instagram, Facebook, Email, Google Ads...
+  tags        String[]           @default([])
+  shareToken   String?  @unique @map("share_token")
+  shareEnabled Boolean  @default(false) @map("share_enabled")
+  // Whether the "Feedback" box (Login To Add Feedback) shows on each
+  // promotion when viewed via the campaign's public (no-login) share link.
+  // Defaults to true so existing campaigns keep today's behavior.
+  feedbackEnabled Boolean @default(true) @map("feedback_enabled")
+  createdById Int?               @map("created_by")
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+
+  project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy  User?       @relation("CampaignCreator", fields: [createdById], references: [id])
+  promotions Promotion[]
+
+  @@map("campaigns")
+}
+
+model Promotion {
+  id               Int      @id @default(autoincrement())
+  projectId        Int      @map("project_id")
+  title            String
+  typeId           Int      @map("type")
+  scheduledDate    DateTime @map("scheduled_date") @db.Date
+  status           Status   @default(Draft)
+  description      String?
+  subjectLine      String?  @map("subject_line")
+  contactList      String?  @map("contact_list")
+  // Email-campaign-only fields. All nullable so social promotions and every
+  // existing row are unaffected.
+  mainContent      String?  @map("main_content") @db.Text   // email body (plain text or HTML)
+  previewText      String?  @map("preview_text")            // inbox preheader
+  senderName       String?  @map("sender_name")
+  senderEmail      String?  @map("sender_email")
+  scheduledTime    String?  @map("scheduled_time")          // "HH:MM" (date stays in scheduledDate)
+  captions         String[] @default([])
+  currentVersionId Int?     @map("current_version_id")
+  shareToken       String?  @unique @map("share_token")
+  shareEnabled     Boolean  @default(false) @map("share_enabled")
+  // Whether the "Feedback" box shows on this promotion's own standalone
+  // public share link (/share/promotion/:shareToken). Independent of the
+  // campaign-level toggle — this only applies when the promotion is shared
+  // on its own. Defaults to true so existing promotions keep current behavior.
+  feedbackEnabled  Boolean  @default(true) @map("feedback_enabled")
+  // Manual drag-and-drop position within its campaign's promotions list
+  // (lower = earlier). Only meaningful relative to other promotions that
+  // share the same campaignId — comparing across campaigns has no meaning.
+  sortOrder        Int      @default(0) @map("sort_order")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  // Optional LinkedIn Company Page (organizationUrn) selected for this
+  // promotion to be posted to. Nullable — most promotions won't target
+  // LinkedIn at all. When null at publish time, the promotion is posted to
+  // the client's connected personal LinkedIn profile instead (see
+  // lib/linkedinPublish.js) rather than being blocked.
+  linkedInPageUrn String? @map("linkedin_page_urn")
+
+  // Result of the last publish attempt.
+  linkedInPostUrn    String? @map("linkedin_post_urn")
+  linkedInPostStatus String? @map("linkedin_post_status")
+
+  // Instagram account this promotion was (or will be) published to, set by
+  // the publish flow itself once ownership is verified — never written by
+  // the generic PUT /promotions/:id route. See lib/instagramPublish.js.
+  instagramAccountId Int?      @map("instagram_account_id")
+  instagramPostId    String?   @map("instagram_post_id")
+  instagramPostStatus String?  @map("instagram_post_status")
+  instagramPostedAt  DateTime? @map("instagram_posted_at")
+
+  // Facebook Page (pageId, e.g. "1234567890") selected for this promotion to
+  // be posted to. Nullable — most promotions won't target Facebook at all.
+  // When null at publish time and the client has exactly one connected
+  // Page, that Page is used automatically; with more than one, the UI asks
+  // the user to pick (mirrors linkedInPageUrn / the LinkedIn page picker).
+  facebookPageId String? @map("facebook_page_id")
+
+  // Result of the last Facebook publish attempt.
+  facebookPostId     String?   @map("facebook_post_id")
+  facebookPostStatus String?   @map("facebook_post_status")
+  facebookPostedAt   DateTime? @map("facebook_posted_at")
+
+  // Twitter/X account this promotion was (or will be) published to, set by
+  // the publish flow itself once ownership is verified — never written by
+  // the generic PUT /promotions/:id route. Mirrors instagramAccountId.
+  // See lib/twitterPublish.js.
+  twitterAccountId Int?      @map("twitter_account_id")
+  twitterPostId    String?   @map("twitter_post_id")
+  twitterPostStatus String?  @map("twitter_post_status")
+  twitterPostedAt  DateTime? @map("twitter_posted_at")
+
+  project        Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type           PromotionType @relation(fields: [typeId], references: [id])
+  versions       Version[]
+  comments       Comment[]
+  currentVersion Version?      @relation("CurrentVersion", fields: [currentVersionId], references: [id])
+  instagramAccount InstagramAccount? @relation(fields: [instagramAccountId], references: [id], onDelete: SetNull)
+  twitterAccount   TwitterAccount?   @relation(fields: [twitterAccountId], references: [id], onDelete: SetNull)
+  // facebookPageId deliberately has NO Prisma relation here, same as
+  // linkedInPageUrn above — it's resolved manually by pageId string in
+  // lib/facebookPublish.js, since a Page's pageId isn't globally unique
+  // across FacebookAccount rows (only unique per-account, see FacebookPage).
+
+  campaignId Int?      @map("campaign_id")
+  campaign   Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
   @@map("promotions")
 }
 
 model Version {
-  id          Int       @id @default(autoincrement())
-  promotionId Int       @map("promotion_id")
+  id          Int      @id @default(autoincrement())
+  promotionId Int      @map("promotion_id")
   version     Int
   label       String
-  fileName    String    @map("file_name")
-  fileType    FileType  @map("file_type")
-  uploadedBy  String    @map("uploaded_by")
-  uploadedAt  DateTime  @default(now()) @map("uploaded_at")
+  fileName    String   @map("file_name")
+  fileType    FileType @map("file_type")
+  uploadedBy  String   @map("uploaded_by")
+  uploadedAt  DateTime @default(now()) @map("uploaded_at")
   url         String?
   htmlCode    String?
   notes       String?
+  caption     String? // legacy single-slide content — kept as a fallback, mirrors captionLinkedin
+  captionFacebook  String? @map("caption_facebook")
+  captionInstagram String? @map("caption_instagram")
+  captionTwitter   String? @map("caption_twitter")
+  captionLinkedin  String? @map("caption_linkedin")
 
-  promotion           Promotion   @relation(fields: [promotionId], references: [id], onDelete: Cascade)
-  promotionAsCurrent  Promotion[] @relation("CurrentVersion")
+  promotion          Promotion   @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  promotionAsCurrent Promotion[] @relation("CurrentVersion")
 
   @@map("versions")
 }
@@ -105,9 +565,193 @@ model Comment {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  promotion   Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  promotion Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
 
   @@map("comments")
+}
+
+model Prototype {
+  id           Int      @id @default(autoincrement())
+
+  // Prototypes are now their own workstream, independent of Projects —
+  // they belong directly to a Client. `projectId` is kept ONLY as an
+  // optional legacy link (old prototypes created before this change, or an
+  // admin who still wants to tuck a prototype under a project); it is never
+  // required going forward. `clientId` is the real owner going forward.
+  projectId    Int?     @map("project_id")
+  project      Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  clientId     Int?     @map("client_id")
+  client       Client?  @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  name         String
+  description  String?
+  slug         String?  @unique
+
+  // Optional display label for the CURRENT/live content — separate from
+  // PrototypeVersion.label below, which labels each archived snapshot.
+  // Lets an admin rename what the "Current version" card shows without
+  // touching the content itself. Set via PATCH /:prototypeId/versions/current.
+  currentVersionLabel String? @map("current_version_label")
+
+  // Public, no-login, view-only share link — same on/off + regenerate/
+  // revoke model as Campaign/Promotion sharing below.
+  shareEnabled Boolean @default(false) @map("share_enabled")
+  shareToken   String? @unique @map("share_token")
+
+  type         PrototypeType @default(HTML)
+  htmlCode     String?  @db.Text @map("html_code")   // when type = HTML
+  externalUrl  String?  @map("external_url")          // when type = URL (iframe embed / staging link)
+  fileUrl      String?  @map("file_url")              // when type = IMAGE or PDF (S3 path)
+  thumbnailUrl String?  @map("thumbnail_url")         // small preview for listing cards
+
+  status       PrototypeStatus @default(Draft)
+
+  createdById  Int?     @map("created_by")
+  createdBy    User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  comments     PrototypeComment[]
+  versions     PrototypeVersion[]
+  annotations  PrototypeAnnotation[]
+
+  // Extra clients this prototype has been given access to, beyond its owning
+  // `client` above — lets an admin hand an *existing* client access to a
+  // prototype without changing who owns it.
+  prototypeClients PrototypeClient[]
+
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt      @map("updated_at")
+
+  @@map("prototypes")
+}
+
+// Join table: which additional clients an existing prototype has been given
+// access to (beyond its primary owning Prototype.clientId). Mirrors the
+// ProjectClient pattern used for Projects.
+model PrototypeClient {
+  id          Int      @id @default(autoincrement())
+  prototypeId Int      @map("prototype_id")
+  clientId    Int      @map("client_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  prototype Prototype @relation(fields: [prototypeId], references: [id], onDelete: Cascade)
+  client    Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([prototypeId, clientId])
+  @@map("prototype_clients")
+}
+
+model PrototypeComment {
+  id           Int       @id @default(autoincrement())
+
+  prototypeId  Int       @map("prototype_id")
+  prototype    Prototype @relation(fields: [prototypeId], references: [id], onDelete: Cascade)
+
+  authorId     Int?      @map("author_id") // no FK relation on purpose — same pattern as Comment.authorId,
+  author       String                       // keeps comments intact even if the User is later deleted
+
+  body         String    @db.Text
+  edited       Boolean   @default(false) // true once the author (or an admin) has edited the original text
+  resolved     Boolean   @default(false) // hgfedcba — thread hidden from the default pinned view but not deleted
+
+  // Pin position as a percentage (0-100) of the canvas width/height, set when
+  // a top-level comment is dropped onto a specific spot on the design
+  // (Figma-style click-to-comment). Replies don't get their own pin — they
+  // hang off `parent` below and are shown under the original pin's thread.
+  x            Float?
+  y            Float?
+
+  // Which page of a multi-page PDF this pin was dropped on (0-indexed).
+  // NULL for every non-PDF content type, and for PDF pins created before
+  // this field existed. Without this, a pin's x/y alone can't tell page 1
+  // apart from page 2 — since pages share the same 0-100 coordinate space,
+  // a pin on page 1 was showing up at the same spot on every other page
+  // of the same PDF. Replies inherit their parent's page below, same as x/y.
+  page         Int?
+
+  parentId     Int?               @map("parent_id")
+  parent       PrototypeComment?  @relation("PrototypeCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies      PrototypeComment[] @relation("PrototypeCommentReplies")
+
+  // Which version of the prototype's content was live when this comment was
+  // posted. NULL means "the current/live content" — once an edit turns that
+  // content into a version snapshot, this gets backfilled to point at it, so
+  // the comment stays pinned to the version it was actually left on instead
+  // of bleeding into whatever content is live now.
+  versionId    Int?               @map("version_id")
+  version      PrototypeVersion?  @relation(fields: [versionId], references: [id], onDelete: SetNull)
+
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt      @map("updated_at")
+
+  @@map("prototype_comments")
+}
+
+// A snapshot of a prototype's content, captured automatically whenever an
+// edit changes the live type/htmlCode/externalUrl/fileUrl. Lets reviewers
+// browse "old vs new" and lets admins restore an earlier version — the
+// current/live content always lives on Prototype itself, this table only
+// holds what it *used to* be.
+model PrototypeVersion {
+  id            Int       @id @default(autoincrement())
+
+  prototypeId   Int       @map("prototype_id")
+  prototype     Prototype @relation(fields: [prototypeId], references: [id], onDelete: Cascade)
+
+  version       Int                          // 1, 2, 3... increasing per prototype
+  label         String?                      // optional note describing what changed
+
+  type          PrototypeType
+  htmlCode      String?   @db.Text @map("html_code")
+  externalUrl   String?   @map("external_url")
+  fileUrl       String?   @map("file_url")
+  thumbnailUrl  String?   @map("thumbnail_url")
+
+  createdById   Int?      @map("created_by")
+  createdByName String?   @map("created_by_name") // snapshot, same defensive pattern as PrototypeComment.author
+
+  comments      PrototypeComment[]
+  annotations   PrototypeAnnotation[]
+
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@map("prototype_versions")
+}
+
+// A single drawn shape/mark left on the Review canvas (rectangle, arrow,
+// pencil stroke, or text note) — the non-comment markup tools in the
+// toolbar. Scoped to a version the same way PrototypeComment is: versionId
+// NULL means "the current/live content", a set versionId pins it to that
+// snapshot so switching versions doesn't leak marks across them.
+model PrototypeAnnotation {
+  id           Int       @id @default(autoincrement())
+
+  prototypeId  Int       @map("prototype_id")
+  prototype    Prototype @relation(fields: [prototypeId], references: [id], onDelete: Cascade)
+
+  versionId    Int?               @map("version_id")
+  version      PrototypeVersion?  @relation(fields: [versionId], references: [id], onDelete: SetNull)
+
+  authorId     Int?      @map("author_id")
+  author       String                       // srqponmlkjih — same snapshot pattern as comment author
+
+  type         AnnotationType
+
+  // Freeform payload: points/rect coords, stroke path, text content, color,
+  // stroke width — shape of this varies per `type`, kept schemaless on
+  // purpose so the toolbar can evolve without another migration.
+  data         Json
+
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@map("prototype_annotations")
+}
+
+enum AnnotationType {
+  rectangle
+  arrow
+  pencil
+  text
 }
 
 enum Role {
@@ -118,7 +762,7 @@ enum Role {
 
 enum Status {
   Draft
-  Pending_Approval @map("Pending Approval")
+  Pending_Approval  @map("Pending Approval")
   Approved
   Revision_Required @map("Revision Required")
   Published
@@ -126,6 +770,732 @@ enum Status {
 
 enum FileType {
   image
+  video   
   pdf
   html
+  file    
+}
+
+enum CampaignObjective {
+  BrandAwareness
+  LeadGen
+  Engagement
+  Conversions
+  Retention
+  Other
+}
+
+enum CampaignStatus {
+  Draft
+  Active
+  Paused
+  Completed
+  Archived
+}
+
+enum PrototypeType {
+  HTML     // pasted/uploaded HTML (like your HtmlEditorPage)
+  URL      // live link / staging URL / Figma embed
+  IMAGE    // static mockup image
+  PDF      // uploaded/linked PDF document
+}
+
+enum PrototypeStatus {
+  Draft
+  InReview
+  Approved
+  Archived
+}
+
+enum AdminAccessLevel {
+  ContentManager
+  Editor
+  SEOManager
+  MarketingManager
+  Developer
+  Designer
+}
+
+enum SeoProjectStatus {
+  Active
+  OnHold
+  Completed
+}
+
+// ── SEO Dashboard ────────────────────────────────────────────────────────
+// The SEO Dashboard is NOT a separate client database. It is a thin layer
+// on top of the existing Clients table:
+//
+//   MAIN CLIENTS ──(explicit add)──▶ SeoDashboardClient ──▶ SeoProject
+//                                                             ├── SeoTask
+//                                                             ├── SeoTodo
+//                                                             ├── SeoKeyword
+//                                                             └── SeoBacklink
+//
+// A client that exists in the main Clients table but has no
+// SeoDashboardClient row is NOT an SEO client, has no SEO projects, and
+// must never be returned by /api/seo/* endpoints.
+
+// Join table: which existing clients have been explicitly added to the SEO
+// Dashboard. One row per client (a client is either in the SEO Dashboard or
+// not — there's nothing else to associate). This never stores a duplicate
+// of the client's own fields; it only references the existing client id.
+model SeoDashboardClient {
+  id        Int      @id @default(autoincrement())
+  clientId  Int      @unique @map("client_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@map("seo_dashboard_clients")
+}
+
+// An SEO project always belongs to exactly one client. Creating one must be
+// blocked server-side unless that client already has a SeoDashboardClient
+// row (see routes/seo.js) — this is what keeps Client A's projects from
+// ever being reachable through Client B.
+model SeoProject {
+  id         Int              @id @default(autoincrement())
+  name       String
+  websiteUrl String           @map("website_url")
+  location   String
+  status     SeoProjectStatus @default(Active)
+  progress   Int?
+  clientId   Int              @map("client_id")
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  client    Client        @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  tasks     SeoTask[]
+  todos     SeoTodo[]
+  keywords  SeoKeyword[]
+  backlinks SeoBacklink[]
+  backlinkSnapshots SeoBacklinkSnapshot[]
+  contentCrawls     SeoContentCrawl[]
+  contentPages      SeoContentPage[]
+  contentSnapshots  SeoContentPageSnapshot[]
+  technicalCrawls   SeoTechnicalCrawl[]
+  technicalUrls     SeoTechnicalUrl[]
+  technicalIssues   SeoTechnicalIssue[]
+  technicalSiteAudits  SeoTechnicalSiteAudit[]
+  technicalSitemapUrls SeoTechnicalSitemapUrl[]
+  searchConsoleConnection  SeoSearchConsoleConnection?
+  searchConsoleOAuthGrants SeoSearchConsoleOAuthGrant[]
+  documents                SeoDocument[]
+  websiteAuthorityChecks   SeoWebsiteAuthorityCheck[]
+
+  @@map("seo_projects")
+}
+
+// Project-scoped Tasks. Every query/mutation must go through seoProjectId
+// so Project A's tasks can never be mixed with Project B's.
+model SeoTask {
+  id           Int       @id @default(autoincrement())
+  seoProjectId Int       @map("seo_project_id")
+  title        String
+  status       String    @default("Open")
+  dueDate      DateTime? @map("due_date")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  seoProject SeoProject @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+
+  @@map("seo_tasks")
+}
+
+// Project-scoped To-Dos.
+model SeoTodo {
+  id           Int      @id @default(autoincrement())
+  seoProjectId Int      @map("seo_project_id")
+  title        String
+  completed    Boolean  @default(false)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  seoProject SeoProject @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+
+  @@map("seo_todos")
+}
+
+// Project-scoped Keywords.
+model SeoKeyword {
+  id           Int      @id @default(autoincrement())
+  seoProjectId Int      @map("seo_project_id")
+  keyword      String
+  rank         Int?     @map("rank_position")
+  searchVolume Int?     @map("search_volume")
+  url          String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  seoProject SeoProject @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+
+  @@map("seo_keywords")
+}
+
+// Project-scoped Backlinks. Only a createdAt timestamp (no historical
+// snapshots), matching the existing seoBacklinksApi.js frontend comment.
+model SeoBacklinkSnapshot {
+  id                     Int      @id @default(autoincrement())
+  seoProjectId           Int      @map("seo_project_id")
+  domain                 String
+  websiteUrl             String   @map("website_url")
+  totalBacklinks         Int?     @map("total_backlinks")
+  totalReferringDomains  Int?     @map("total_referring_domains")
+  listedReferringDomains Int?     @map("listed_referring_domains")
+  returnedDomains        Int      @default(0) @map("returned_domains")
+  listLimit              Int?     @map("list_limit")
+  listOffset             Int?     @map("list_offset")
+  authorityScore         Float?   @map("authority_score")
+  harmonicRank           Int?     @map("harmonic_rank")
+  pageRankRank           Int?     @map("pagerank_rank")
+  hostCount              Int?     @map("host_count")
+  rawResponse            Json?    @map("raw_response")
+  // "crawly" (old rows), "keywords_everywhere" (KE list + Open PageRank
+  // summary) or "openpagerank" (summary only). Snapshots from different
+  // provider families are never compared with each other.
+  source                 String   @default("crawly")
+  warning                String?
+  fetchedAt              DateTime @default(now()) @map("fetched_at")
+
+  seoProject SeoProject    @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+  backlinks  SeoBacklink[]
+
+  @@index([seoProjectId, fetchedAt])
+  @@map("seo_backlink_snapshots")
+}
+
+model SeoBacklink {
+  id           Int      @id @default(autoincrement())
+  seoProjectId Int      @map("seo_project_id")
+  snapshotId   Int      @map("snapshot_id")
+  sourceDomain String   @map("source_domain")
+  linkCount    Int?     @map("link_count")
+  domainRating String?  @map("domain_rating")
+  pageRankRank Int?     @map("pagerank_rank")
+  harmonicRank Int?     @map("harmonic_rank")
+  isSuspicious Boolean? @map("is_suspicious")
+  isToxic      Boolean? @map("is_toxic")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  seoProject SeoProject          @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+  snapshot   SeoBacklinkSnapshot @relation(fields: [snapshotId], references: [id], onDelete: Cascade)
+
+  @@index([seoProjectId])
+  @@index([snapshotId])
+  @@map("seo_backlinks")
+}
+
+// Project-scoped Website Authority checks (Crawly domain-authority +
+// spam-score). One row per successful check, so history is preserved.
+// Always read/written by seoProjectId — the domain is stored only to know
+// which site the numbers belong to, never used as the identity.
+// Missing Crawly metrics stay NULL (never 0).
+model SeoWebsiteAuthorityCheck {
+  id                   Int      @id @default(autoincrement())
+  seoProjectId         Int      @map("seo_project_id")
+  domain               String
+  websiteUrl           String   @map("website_url")
+  authorityScore       Float?   @map("authority_score")
+  // "authority_score" or "harmonic_score" — which Crawly field it came from
+  authorityScoreSource String?  @map("authority_score_source")
+  referringDomains     Int?     @map("referring_domains")
+  totalBacklinks       Int?     @map("total_backlinks")
+  harmonicRank         Int?     @map("harmonic_rank")
+  pageRankRank         Int?     @map("pagerank_rank")
+  hostCount            Int?     @map("host_count")
+  spamScore            Float?   @map("spam_score")
+  spamRisk             String?  @map("spam_risk")
+  // "ok" | "error" — spam-score request result for this check
+  spamStatus           String   @default("ok") @map("spam_status")
+  spamError            String?  @map("spam_error")
+  // "crawly" | "openpagerank" — which provider produced this row
+  source               String   @default("crawly")
+  // Open PageRank fallback fields (null for Crawly rows)
+  openPageRank         Float?   @map("open_page_rank")
+  oprRank              Int?     @map("opr_rank")
+  oprFound             Boolean? @map("opr_found")
+  dataAsOf             DateTime? @map("data_as_of")
+  // why the fallback was used, e.g. "Crawly domain-authority HTTP 500"
+  fallbackReason       String?  @map("fallback_reason")
+  rawAuthorityResponse Json?    @map("raw_authority_response")
+  rawSpamResponse      Json?    @map("raw_spam_response")
+  createdById          Int?     @map("created_by")
+  checkedAt            DateTime @default(now()) @map("checked_at")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  seoProject SeoProject @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+
+  @@index([seoProjectId, domain, checkedAt], map: "seo_wa_checks_project_domain_checked_idx")
+  @@map("seo_website_authority_checks")
+}
+
+
+
+// SEO Content crawl runs
+model SeoContentCrawl {
+  id              Int       @id @default(autoincrement())
+  seoProjectId    Int       @map("seo_project_id")
+  status          String    @default("queued")
+  startUrl        String    @map("start_url")
+  maxPages        Int       @map("max_pages")
+  pagesDiscovered Int       @default(0) @map("pages_discovered")
+  pagesCrawled    Int       @default(0) @map("pages_crawled")
+  pagesSaved      Int       @default(0) @map("pages_saved")
+  pagesFailed     Int       @default(0) @map("pages_failed")
+  limitReached    Boolean   @default(false) @map("limit_reached")
+  skippedRobots   Int       @default(0) @map("skipped_robots")
+  pagesContent    Int?      @map("pages_content")
+  pagesRedirect   Int?      @map("pages_redirect")
+  pagesError      Int?      @map("pages_error")
+  pagesNonHtml    Int?      @map("pages_non_html")
+  errorMessage    String?   @map("error_message")
+  startedById     Int?      @map("started_by_id")
+  startedAt       DateTime  @default(now()) @map("started_at")
+  finishedAt      DateTime? @map("finished_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  seoProject SeoProject               @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+  pages      SeoContentPage[]
+  snapshots  SeoContentPageSnapshot[]
+
+  @@index([seoProjectId, startedAt])
+  @@map("seo_content_crawls")
+}
+
+// Current state per project URL
+model SeoContentPage {
+  id                  Int       @id @default(autoincrement())
+  seoProjectId        Int       @map("seo_project_id")
+  lastCrawlId         Int?      @map("last_crawl_id")
+  url                 String
+  kind                String    @default("content")
+  finalUrl            String?   @map("final_url")
+  httpStatus          Int?      @map("http_status")
+  finalStatus         Int?      @map("final_status")
+  errorReason         String?   @map("error_reason")
+  contentType         String?   @map("content_type")
+  isHtml              Boolean   @default(true) @map("is_html")
+  isRedirect          Boolean   @default(false) @map("is_redirect")
+  redirectChain       Json?     @map("redirect_chain")
+  fetchError          String?   @map("fetch_error")
+  responseTimeMs      Int?      @map("response_time_ms")
+  depth               Int?
+  hasExtraction       Boolean   @default(false) @map("has_extraction")
+  truncated           Boolean   @default(false)
+  title               String?
+  metaDescription     String?   @map("meta_description")
+  metaRobots          String?   @map("meta_robots")
+  canonicalUrl        String?   @map("canonical_url")
+  h1                  String[]  @default([])
+  h2                  String[]  @default([])
+  h3                  String[]  @default([])
+  mainContent         String?   @map("main_content")
+  contentSource       String?   @map("content_source")
+  wordCount           Int?      @map("word_count")
+  contentHash         String?   @map("content_hash")
+  simhash             String?
+  internalLinks       String[]  @default([]) @map("internal_links")
+  externalLinks       String[]  @default([]) @map("external_links")
+  internalLinkCount   Int       @default(0) @map("internal_link_count")
+  externalLinkCount   Int       @default(0) @map("external_link_count")
+  brokenInternalLinks Json?     @map("broken_internal_links")
+  imageCount          Int?      @map("image_count")
+  imagesMissingAlt    Int?      @map("images_missing_alt")
+  score               Int?
+  issues              Json?
+  issueCodes          String[]  @default([]) @map("issue_codes")
+  issueCount          Int       @default(0) @map("issue_count")
+  status              String    @default("Not Reviewed")
+  inLatestCrawl       Boolean   @default(true) @map("in_latest_crawl")
+  firstSeenAt         DateTime  @default(now()) @map("first_seen_at")
+  lastCrawledAt       DateTime? @map("last_crawled_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  seoProject SeoProject               @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+  lastCrawl  SeoContentCrawl?         @relation(fields: [lastCrawlId], references: [id], onDelete: SetNull)
+  snapshots  SeoContentPageSnapshot[]
+
+  @@unique([seoProjectId, url])
+  @@index([seoProjectId, inLatestCrawl])
+  @@index([seoProjectId, kind, inLatestCrawl])
+  @@map("seo_content_pages")
+}
+
+// Compact per-crawl page history
+model SeoContentPageSnapshot {
+  id              Int      @id @default(autoincrement())
+  seoProjectId    Int      @map("seo_project_id")
+  pageId          Int      @map("page_id")
+  crawlId         Int?     @map("crawl_id")
+  kind            String?
+  httpStatus      Int?     @map("http_status")
+  title           String?
+  metaDescription String?  @map("meta_description")
+  h1              String?
+  wordCount       Int?     @map("word_count")
+  score           Int?
+  issueCount      Int      @default(0) @map("issue_count")
+  issueCodes      String[] @default([]) @map("issue_codes")
+  contentHash     String?  @map("content_hash")
+  crawledAt       DateTime @default(now()) @map("crawled_at")
+
+  seoProject SeoProject       @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+  page       SeoContentPage   @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  crawl      SeoContentCrawl? @relation(fields: [crawlId], references: [id], onDelete: SetNull)
+
+  @@index([pageId, crawledAt])
+  @@index([seoProjectId])
+  @@map("seo_content_page_snapshots")
+}
+
+// Technical SEO crawl runs
+model SeoTechnicalCrawl {
+  id             Int       @id @default(autoincrement())
+  seoProjectId   Int       @map("seo_project_id")
+  status         String    @default("queued")
+  startUrl       String    @map("start_url")
+  primaryUrl     String?   @map("primary_url")
+  maxPages       Int       @map("max_pages")
+  urlsDiscovered Int       @default(0) @map("urls_discovered")
+  urlsFetched    Int       @default(0) @map("urls_fetched")
+  urlsSaved      Int       @default(0) @map("urls_saved")
+  pagesCrawlable Int?      @map("pages_crawlable")
+  pagesIndexable Int?      @map("pages_indexable")
+  redirects      Int?
+  brokenUrls     Int?      @map("broken_urls")
+  serverErrors   Int?      @map("server_errors")
+  failedUrls     Int?      @map("failed_urls")
+  blockedUrls    Int?      @map("blocked_urls")
+  nonHtmlSkipped Int?      @map("non_html_skipped")
+  issuesFound    Int?      @map("issues_found")
+  issueSummary   Json?     @map("issue_summary")
+  limitReached   Boolean   @default(false) @map("limit_reached")
+  errorMessage   String?   @map("error_message")
+  startedById    Int?      @map("started_by_id")
+  startedAt      DateTime  @default(now()) @map("started_at")
+  finishedAt     DateTime? @map("finished_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  seoProject SeoProject          @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+  urls       SeoTechnicalUrl[]
+  issues     SeoTechnicalIssue[]
+  siteAudits SeoTechnicalSiteAudit[]
+
+  @@index([seoProjectId, startedAt])
+  @@map("seo_technical_crawls")
+}
+
+// Technical state per project URL
+model SeoTechnicalUrl {
+  id                  Int       @id @default(autoincrement())
+  seoProjectId        Int       @map("seo_project_id")
+  lastCrawlId         Int?      @map("last_crawl_id")
+  url                 String
+  urlType             String    @map("url_type")
+  statusClass         String    @map("status_class")
+  httpStatus          Int?      @map("http_status")
+  finalStatus         Int?      @map("final_status")
+  finalUrl            String?   @map("final_url")
+  isRedirect          Boolean   @default(false) @map("is_redirect")
+  redirectChain       Json?     @map("redirect_chain")
+  redirectHops        Int       @default(0) @map("redirect_hops")
+  fetchError          String?   @map("fetch_error")
+  fetchErrorCode      String?   @map("fetch_error_code")
+  contentType         String?   @map("content_type")
+  responseTimeMs      Int?      @map("response_time_ms")
+  depth               Int?
+  pathDepth           Int       @default(0) @map("path_depth")
+  hasHtml             Boolean   @default(false) @map("has_html")
+  pageTooLarge        Boolean   @default(false) @map("page_too_large")
+  title               String?
+  xRobotsTag          String?   @map("x_robots_tag")
+  robotsMetas         Json?     @map("robots_metas")
+  robotsDirectives    String[]  @default([]) @map("robots_directives")
+  noindex             Boolean   @default(false)
+  nofollow            Boolean   @default(false)
+  canonicalUrls       String[]  @default([]) @map("canonical_urls")
+  canonicalRaw        String[]  @default([]) @map("canonical_raw")
+  canonicalStatus     String?   @map("canonical_status")
+  canonicalTarget     String?   @map("canonical_target")
+  canonicalTargetState String?  @map("canonical_target_state")
+  crawlability        String
+  indexability        String
+  indexabilityReasons String[]  @default([]) @map("indexability_reasons")
+  contentHash         String?   @map("content_hash")
+  internalLinks       String[]  @default([]) @map("internal_links")
+  rawInternalLinks    String[]  @default([]) @map("raw_internal_links")
+  inlinkCount         Int       @default(0) @map("inlink_count")
+  inlinkSamples       String[]  @default([]) @map("inlink_samples")
+  urlVariants         String[]  @default([]) @map("url_variants")
+  fragmentLinks       Int       @default(0) @map("fragment_links")
+  issueCodes          String[]  @default([]) @map("issue_codes")
+  issueCount          Int       @default(0) @map("issue_count")
+  topSeverity         String?   @map("top_severity")
+  inLatestCrawl       Boolean   @default(true) @map("in_latest_crawl")
+  firstSeenAt         DateTime  @default(now()) @map("first_seen_at")
+  lastCrawledAt       DateTime? @map("last_crawled_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  seoProject SeoProject          @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+  lastCrawl  SeoTechnicalCrawl?  @relation(fields: [lastCrawlId], references: [id], onDelete: SetNull)
+  issues     SeoTechnicalIssue[]
+
+  @@unique([seoProjectId, url])
+  @@index([seoProjectId, inLatestCrawl, urlType])
+  @@map("seo_technical_urls")
+}
+
+// Latest-crawl technical issues
+model SeoTechnicalIssue {
+  id             Int      @id @default(autoincrement())
+  seoProjectId   Int      @map("seo_project_id")
+  urlId          Int      @map("url_id")
+  crawlId        Int?     @map("crawl_id")
+  code           String
+  category       String
+  severity       String
+  title          String
+  description    String
+  recommendation String
+  data           Json?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  seoProject SeoProject         @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+  url        SeoTechnicalUrl    @relation(fields: [urlId], references: [id], onDelete: Cascade)
+  crawl      SeoTechnicalCrawl? @relation(fields: [crawlId], references: [id], onDelete: SetNull)
+
+  @@index([seoProjectId, severity])
+  @@index([seoProjectId, category])
+  @@index([urlId])
+  @@map("seo_technical_issues")
+}
+
+// robots.txt and sitemap audit per project
+model SeoTechnicalSiteAudit {
+  id                   Int      @id @default(autoincrement())
+  seoProjectId         Int      @unique @map("seo_project_id")
+  crawlId              Int?     @map("crawl_id")
+  siteUrl              String   @map("site_url")
+  origin               String
+  robotsUrl            String?  @map("robots_url")
+  robotsState          String   @default("unknown") @map("robots_state")
+  robotsHttpStatus     Int?     @map("robots_http_status")
+  robotsFinalUrl       String?  @map("robots_final_url")
+  robotsError          String?  @map("robots_error")
+  robotsContent        String?  @map("robots_content")
+  robotsGroups         Json?    @map("robots_groups")
+  robotsAgentSummaries Json?    @map("robots_agent_summaries")
+  robotsSitemaps       String[] @default([]) @map("robots_sitemaps")
+  robotsRuleCount      Int      @default(0) @map("robots_rule_count")
+  robotsBlockedCount   Int      @default(0) @map("robots_blocked_count")
+  robotsCheckedCount   Int      @default(0) @map("robots_checked_count")
+  robotsBlockedUrls    Json?    @map("robots_blocked_urls")
+  robotsGoogleBlocked  Boolean  @default(false) @map("robots_google_blocked")
+  robotsIssues         Json?    @map("robots_issues")
+  sitemapState         String   @default("unknown") @map("sitemap_state")
+  sitemapFiles         Json?    @map("sitemap_files")
+  sitemapFileCount     Int      @default(0) @map("sitemap_file_count")
+  sitemapOkFileCount   Int      @default(0) @map("sitemap_ok_file_count")
+  sitemapIndexCount    Int      @default(0) @map("sitemap_index_count")
+  sitemapDeclaredCount Int      @default(0) @map("sitemap_declared_count")
+  sitemapTotalUrls     Int      @default(0) @map("sitemap_total_urls")
+  sitemapUniqueUrls    Int      @default(0) @map("sitemap_unique_urls")
+  sitemapDuplicates    Int      @default(0) @map("sitemap_duplicates")
+  sitemapInvalid       Int      @default(0) @map("sitemap_invalid")
+  sitemapOffsite       Int      @default(0) @map("sitemap_offsite")
+  sitemapBroken        Int      @default(0) @map("sitemap_broken")
+  sitemapServerErrors  Int      @default(0) @map("sitemap_server_errors")
+  sitemapRedirects     Int      @default(0) @map("sitemap_redirects")
+  sitemapBlocked       Int      @default(0) @map("sitemap_blocked")
+  sitemapNoindex       Int      @default(0) @map("sitemap_noindex")
+  sitemapFailed        Int      @default(0) @map("sitemap_failed")
+  sitemapOk            Int      @default(0) @map("sitemap_ok")
+  sitemapNotCrawled    Int      @default(0) @map("sitemap_not_crawled")
+  sitemapUnchecked     Int      @default(0) @map("sitemap_unchecked")
+  sitemapInCrawl       Int      @default(0) @map("sitemap_in_crawl")
+  sitemapProbedCount   Int      @default(0) @map("sitemap_probed_count")
+  crawledNotInSitemap  Int      @default(0) @map("crawled_not_in_sitemap")
+  missingFromSitemap   Json?    @map("missing_from_sitemap")
+  sitemapIssues        Json?    @map("sitemap_issues")
+  hostVariants         Json?    @map("host_variants")
+  canonicalCounts      Json?    @map("canonical_counts")
+  checkedAt            DateTime @default(now()) @map("checked_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  seoProject  SeoProject               @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+  crawl       SeoTechnicalCrawl?       @relation(fields: [crawlId], references: [id], onDelete: SetNull)
+  sitemapUrls SeoTechnicalSitemapUrl[]
+
+  @@map("seo_technical_site_audits")
+}
+
+// Sitemap entries worth reporting
+model SeoTechnicalSitemapUrl {
+  id            Int      @id @default(autoincrement())
+  seoProjectId  Int      @map("seo_project_id")
+  auditId       Int      @map("audit_id")
+  sitemapUrl    String   @map("sitemap_url")
+  loc           String
+  normalizedUrl String?  @map("normalized_url")
+  state         String
+  httpStatus    Int?     @map("http_status")
+  finalUrl      String?  @map("final_url")
+  detail        String?
+  inCrawl       Boolean  @default(false) @map("in_crawl")
+  occurrences   Int      @default(1)
+  lastmod       String?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  seoProject SeoProject            @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+  audit      SeoTechnicalSiteAudit @relation(fields: [auditId], references: [id], onDelete: Cascade)
+
+  @@index([seoProjectId, state])
+  @@index([auditId])
+  @@map("seo_technical_sitemap_urls")
+}
+
+// Google Search Console connection for one SEO project (at most one per
+// project). Tokens are stored encrypted (lib/googleCrypto.js,
+// GOOGLE_TOKEN_ENC_KEY) — never in plaintext, never sent to the frontend.
+// Access tokens are refreshed on demand from the refresh token (see
+// lib/seoSearchConsoleRoutes.js getAccessToken).
+model SeoSearchConsoleConnection {
+  id           Int @id @default(autoincrement())
+  seoProjectId Int @unique @map("seo_project_id")
+  // Owning client, stored alongside the project. Every read checks it still
+  // equals the project's clientId, so a connection/property can never be
+  // served to a different client.
+  clientId     Int @map("client_id")
+
+  // The saved Google authorization (office account or this client's
+  // website authorization) the property was resolved with.
+  googleAccountRefId Int?    @map("google_account_ref_id")
+
+  // Google account identity from the OpenID id_token (sub + email).
+  googleAccountId    String? @map("google_account_id")
+  googleAccountEmail String? @map("google_account_email")
+
+  // LEGACY — tokens are no longer stored per project. The office Google
+  // account's tokens live ONLY in SeoGoogleAccount; migration
+  // 20260930000000 moved them there and cleared these columns.
+  accessTokenEnc  String?   @map("access_token_enc")
+  refreshTokenEnc String?   @map("refresh_token_enc")
+  accessExpiresAt DateTime? @map("access_expires_at")
+  grantedScopes   String?   @map("granted_scopes")
+
+  connectionStatus String @default("connected") @map("connection_status")
+
+  // Selected Search Console property — "https://example.com/" (URL-prefix)
+  // or "sc-domain:example.com" (Domain). Only saved after sites.list confirms
+  // the connected account can access it.
+  propertyUrl             String?   @map("property_url")
+  propertyType            String?   @map("property_type") // "URL_PREFIX" | "DOMAIN"
+  propertyPermissionLevel String?   @map("property_permission_level")
+  propertySelectedAt      DateTime? @map("property_selected_at")
+
+  lastError     String?  @map("last_error")
+  connectedById Int?     @map("connected_by")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  seoProject  SeoProject @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+  client      Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  connectedBy User?      @relation("SearchConsoleConnector", fields: [connectedById], references: [id], onDelete: SetNull)
+  googleAccount SeoGoogleAccount? @relation(fields: [googleAccountRefId], references: [id], onDelete: SetNull)
+
+  @@index([clientId])
+  @@index([googleAccountRefId])
+  @@map("seo_search_console_connections")
+}
+
+// Short-lived, single-use hand-off between the unauthenticated Google OAuth
+// callback and the authenticated finalize request. Only a SHA-256 hash of the
+// grant id is stored; the raw id goes to the browser once.
+// The ONE office Google account used for Search Console across every SEO
+// project. Authorized once; its encrypted refresh token is reused to mint
+// access tokens, so nobody is sent to the Google login again unless the
+// token is revoked/expired or they explicitly change the account. Only one
+// row is kept (connecting a different Google account replaces it). Each
+// project stores just its own property in SeoSearchConsoleConnection.
+model SeoGoogleAccount {
+  id                 Int       @id @default(autoincrement())
+  // NULL = the office account (one, shared by every SEO project).
+  // Set = a website authorization given by that client's website owner;
+  // only ever used for that client's SEO projects.
+  clientId           Int?      @map("client_id")
+  googleAccountId    String?   @map("google_account_id") // OpenID "sub"
+  googleAccountEmail String?   @map("google_account_email")
+  accessTokenEnc     String?   @map("access_token_enc")
+  refreshTokenEnc    String    @map("refresh_token_enc")
+  accessExpiresAt    DateTime? @map("access_expires_at")
+  grantedScopes      String?   @map("granted_scopes")
+  connectionStatus   String    @default("connected") @map("connection_status") // "connected" | "needs_reconnect" | "insufficient_scope"
+  lastError          String?   @map("last_error")
+  connectedById      Int?      @map("connected_by")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  connectedBy  User?                         @relation("SeoGoogleAccountConnector", fields: [connectedById], references: [id], onDelete: SetNull)
+  client       Client?                       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  projectLinks SeoSearchConsoleConnection[]
+
+  @@index([clientId])
+  @@index([googleAccountId])
+  @@map("seo_google_accounts")
+}
+
+model SeoSearchConsoleOAuthGrant {
+  id           Int    @id @default(autoincrement())
+  tokenHash    String @unique @map("token_hash")
+  seoProjectId Int    @map("seo_project_id")
+  userId       Int    @map("user_id")
+
+  googleAccountId    String?  @map("google_account_id")
+  googleAccountEmail String?  @map("google_account_email")
+  accessTokenEnc     String   @map("access_token_enc")
+  refreshTokenEnc    String?  @map("refresh_token_enc")
+  accessExpiresAt    DateTime @map("access_expires_at")
+  grantedScopes      String?  @map("granted_scopes")
+
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  seoProject SeoProject @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([seoProjectId])
+  @@map("seo_search_console_oauth_grants")
+}
+
+// SEO Project → Documents. Files live in the existing S3 bucket under a
+// private key (seo-documents/<clientId>/<projectId>/<uuid>.<ext>) that is
+// never sent to the browser — they are only streamed through the
+// authenticated /api/seo/documents/:id/file route. clientId is stored next to
+// seoProjectId and every query filters on both.
+model SeoDocument {
+  id           Int     @id @default(autoincrement())
+  seoProjectId Int     @map("seo_project_id")
+  clientId     Int     @map("client_id")
+  name         String
+  type         String // one of the Documents UI types, e.g. "Keyword Report"
+  description  String?
+  status       String  @default("draft") // "draft" | "pending" | "approved" | "published" | "archived"
+
+  originalFileName String @map("original_file_name") // sanitized, for display/download only
+  fileExtension    String @map("file_extension")
+  mimeType         String @map("mime_type") // derived server-side from the validated file
+  fileSize         Int    @map("file_size") // bytes
+  storageKey       String @unique @map("storage_key") // S3 object key — never returned by the API
+
+  uploadedById Int?     @map("uploaded_by")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  seoProject SeoProject @relation(fields: [seoProjectId], references: [id], onDelete: Cascade)
+  client     Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  uploadedBy User?      @relation("SeoDocumentUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([seoProjectId, createdAt])
+  @@index([clientId])
+  @@map("seo_documents")
 }

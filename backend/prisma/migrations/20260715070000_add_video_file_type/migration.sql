@@ -1,0 +1,3 @@
+-- AlterEnum
+ALTER TYPE "FileType" ADD VALUE IF NOT EXISTS 'video';
+ALTER TYPE "FileType" ADD VALUE IF NOT EXISTS 'file';

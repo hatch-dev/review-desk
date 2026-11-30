@@ -1,6 +1,6 @@
 const router  = require("express").Router();
 const jwt     = require("jsonwebtoken");
-const bcrypt  = require("bcrypt");
+const bcrypt  = require("bcryptjs");
 const prisma  = require("../db/prisma");
 const { requireAuth } = require("../middleware/auth");
 
@@ -52,6 +52,8 @@ router.post("/login", async (req, res) => {
     email: user.email,
     role: user.role,
     name: user.name,
+    notificationsEnabled: user.notificationsEnabled,
+    accessLevel: user.accessLevel || null,
   };
 
   const token = jwt.sign(payload, SECRET, { expiresIn: "7d" });
@@ -74,9 +76,43 @@ router.get("/me", async (req, res) => {
 
   try {
     const payload = jwt.verify(token, SECRET);
-    res.json({ session: { id: payload.id, email: payload.email, role: payload.role, name: payload.name } });
+    const user = await prisma.user.findUnique({ where: { id: payload.id } });
+    if (!user) return res.status(401).json({ error: "Invalid token" });
+
+    res.json({
+      session: {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        name: user.name,
+        notificationsEnabled: user.notificationsEnabled,
+        accessLevel: user.accessLevel || null,
+      },
+    });
   } catch {
     res.status(401).json({ error: "Invalid token" });
+  }
+});
+
+// PATCH /api/auth/notifications
+// Lets the logged-in user (super_admin, admin, or client) toggle their own
+// email + in-app notification preference on/off.
+router.patch("/notifications", requireAuth, async (req, res) => {
+  try {
+    const { enabled } = req.body;
+    if (typeof enabled !== "boolean") {
+      return res.status(400).json({ error: "enabled (boolean) is required" });
+    }
+
+    const user = await prisma.user.update({
+      where: { id: req.user.id },
+      data: { notificationsEnabled: enabled },
+    });
+
+    res.json({ notificationsEnabled: user.notificationsEnabled });
+  } catch (err) {
+    console.error("Toggle notifications error:", err);
+    res.status(500).json({ error: "Server error" });
   }
 });
 

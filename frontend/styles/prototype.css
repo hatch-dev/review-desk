@@ -1,0 +1,2462 @@
+:root {
+  --bg: #f5f6f8;
+  --hover: #8891f92f;
+  --surface: #ffffff;
+  --border: #e3e6ea;
+  --text: #17202a;
+  --muted: #62707f;
+  --accent: #0990ab;
+  --accent-hover: #99e3f2;
+  --danger: #c94c4c;
+  --danger-hover: #a83939;
+  --radius: 8px;
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+button.icon-btn.review-canvas-float-toggle.review-canvas-float-toggle--right {
+    margin-right: 30px !important;
+}
+/* ── Page header (title + "Add Prototype" button) ── */
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.page-head h1 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+.page-head .muted {
+  margin-top: 3px;
+  font-size: 13px;
+}
+
+/* Back + Add Version sit together on the Versions page (image 1 ask). */
+.proto-versions-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .page-head {
+    flex-direction: column;
+  }
+}
+
+/* ── Buttons ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  text-align: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: var(--radius);
+  border: none;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, opacity 0.15s;
+  background: var(--accent);
+  color: #fff;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  background: var(--accent-hover);
+}
+
+.btn.secondary {
+  background: var(--surface);
+  color: #0391ad;
+  border: 1px solid #0391ad;
+}
+
+.btn.secondary:hover {
+  background: var(--bg);
+}
+
+.btn.danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.btn.danger:hover {
+  background: var(--danger-hover);
+}
+
+.icon-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--muted);
+  padding: 4px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  transition: color 0.15s, background 0.15s;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.icon-btn:hover {
+  color: var(--text);
+  background: var(--bg);
+}
+
+/* ── Search box ── */
+.search-box {
+  position: relative;
+  width: 300px;
+  margin-bottom: 20px;
+}
+
+.search-box input {
+  width: 100%;
+  padding: 10px 40px 10px 10px;
+  border: 1px solid #ccc;
+  border-radius: 25px;
+  outline: none;
+}
+
+.search-box i {
+  position: absolute;
+  left: auto;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #030ffb;
+}
+
+/* ── Status / Type badges (Draft / In Review / Approved / Archived / Type) ── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 15px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: sans-serif;
+}
+
+.badge.draft {
+  background: #f0f0f0;
+  color: #555;
+}
+
+.badge.pending {
+  background: #fef3c7;
+  color: #b7791f;
+}
+
+.badge.approved {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.badge.revision {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.badge.published {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.badge.type {
+  background: #dcebfc;
+  color: #3730a3;
+}
+
+/* ── Data table (list of prototypes) ── */
+.data-table-wrap {
+  padding: 0;
+  overflow: hidden;
+}
+
+.data-table-scroll {
+  overflow-x: auto;
+}
+
+table.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+table.data-table thead {
+  background: #e8f4fc;
+}
+
+table.data-table thead th {
+  text-align: left;
+  padding: 14px 10px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 14px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+table.data-table tbody td {
+  padding: 14px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+table.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+table.data-table tbody tr:hover {
+  background: #fafafd;
+}
+
+table.data-table td.empty,
+table.data-table tr td.empty {
+  text-align: center;
+  padding: 32px 20px;
+  color: var(--muted);
+}
+
+.row-title {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.row-sub {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+}
+span.edit-btn-rowActions {
+    width: 100% !important;
+}
+
+span.edit-btn-rowActions button{
+    width: 100%;
+}
+.link-action {
+  background: none;
+  border: 1px solid #bfe0e8;
+  padding: 5px 10px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+  border-radius: 6px;
+  font-family: inherit;
+}
+
+.link-action:hover {
+  text-decoration: underline;
+}
+
+.link-action.danger {
+  color: var(--danger);
+  border: 1px solid #c94c4c;
+}
+
+.data-table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px 20px;
+  flex-wrap: wrap;
+  position: relative;
+  margin-top: 10px;
+}
+
+.data-table-count {
+  font-size: 13px;
+  position: absolute;
+  left: 20px;
+}
+
+@media (max-width: 720px) {
+  .data-table-count {
+    position: static;
+  }
+
+  .data-table-footer {
+    flex-direction: column;
+  }
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 auto;
+}
+
+.pagination button {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.pagination button.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.pagination button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pagination-ellipsis {
+  color: var(--muted);
+  padding: 0 2px;
+}
+
+.panel.data-table-wrap {
+  margin-top: 10px;
+}
+
+/* ── List / Grid view toggle ── */
+.data-table-view-toggle {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 25px;
+}
+
+.data-table-view-toggle button {
+  padding: 7px 16px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.data-table-view-toggle button:hover {
+  background: var(--hover);
+}
+
+.data-table-view-toggle button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* ── Grid/card view of the prototype list ── */
+.data-table-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  padding: 16px;
+}
+
+.data-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.data-card-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.data-card-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.data-card-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.data-card-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.data-card-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.data-card-group .data-card-field {
+  flex: 0 0 auto;
+}
+
+.data-card-field-action .row-actions {
+  margin-top: 0;
+}
+
+/* ── Empty state ("No prototypes yet…") ── */
+.empty {
+  color: var(--muted);
+  font-size: 13px;
+  padding: 20px 0;
+  text-align: center;
+}
+
+/* ── Add/Edit Prototype modal ── */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+  backdrop-filter: blur(2px);
+}
+
+.modal {
+  background: var(--surface);
+  border-radius: 12px;
+  width: 100%;
+  max-width: 850px;
+  max-height: 90vh;
+  display: flex;
+  overflow-y: auto;
+  flex-direction: column;
+  box-shadow: var(--shadow-md);
+  animation: modal-in 0.18s ease;
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-foot {
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ── Prototype form fields (Project / Name / Type / Status / content / description) ── */
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 20px;
+}
+
+.form-grid .wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 640px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field span,
+.field>label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #000;
+}
+
+.field input,
+.field textarea,
+.field select {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 13.5px;
+  color: var(--text);
+  background: var(--surface);
+  transition: border-color 0.15s;
+  outline: none;
+}
+
+.field input:focus,
+.field textarea:focus,
+.field select:focus {
+  border-color: var(--accent);
+}
+
+.field textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+
+/* Read-only "Project" display  */
+.readonly-box {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ─────── Prototype GALLERY (grid/card) view ────────────────────────── */
+
+.proto-grid-wrap {
+  padding: 18px;
+}
+
+.proto-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 22px;
+}
+
+.proto-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.proto-card:hover {
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+  transform: translateY(-3px);
+}
+
+/* Simplified prototype-shell card on the main Prototypes list — no content
+   thumbnail (that lives on the Versions page), the whole card is clickable. */
+.proto-card-simple {
+  cursor: pointer;
+}
+
+/* ── Preview thumbnail ── */
+.proto-card-thumb {
+  position: relative;
+  width: 100%;
+  padding-top: 62.5%;
+  /* ~16:10 */
+  background: linear-gradient(135deg, #eef2f7, #e3e8f0);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.proto-card-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.thumb-frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #fff;
+}
+
+.thumb-frame iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 400%;
+  height: 400%;
+  border: 0;
+  transform: scale(0.25);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.thumb-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #a7b0bd;
+  font-size: 40px;
+}
+
+.proto-card-badges {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  gap: 6px;
+  z-index: 2;
+}
+
+.proto-card-badges .badge {
+  padding: 4px 10px;
+  font-size: 11px;
+  border-radius: 20px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+/* Hover overlay with the "Live Preview" call-to-action, à la theme marketplaces */
+.proto-card-thumb-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0);
+  opacity: 0;
+  z-index: 1;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.proto-card-thumb:hover .proto-card-thumb-overlay {
+  opacity: 1;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.proto-live-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 9px 18px;
+  font-size: 13px;
+  transform: translateY(6px);
+  transition: transform 0.15s ease;
+}
+
+.proto-card-thumb:hover .proto-live-btn {
+  transform: translateY(0);
+}
+
+/* ── Card body ── */
+.proto-card-body {
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.proto-card-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.proto-card-title-row .badge {
+  padding: 3px 9px;
+  font-size: 10.5px;
+  flex: 0 0 auto;
+}
+
+.proto-card-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proto-card-project {
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.proto-card-desc {
+  font-size: 12.5px;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 32px;
+}
+
+.proto-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.proto-card-footer .row-actions {
+  margin-top: 0;
+}
+
+.proto-card-date {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.proto-live-btn-full {
+  width: 100%;
+  margin-top: 10px;
+  border-radius: 8px;
+  justify-content: center;
+  font-size: 13px;
+  padding: 10px 14px;
+}
+
+@media (max-width: 480px) {
+  .proto-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Version card "⋮" actions menu (Add revision / Rename / Share / Delete) ── */
+.version-actions-menu {
+  position: relative;
+}
+
+.version-actions-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.version-actions-trigger:hover,
+.version-actions-trigger[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.version-actions-dropdown {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  min-width: 168px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-md);
+  padding: 6px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.version-actions-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.version-actions-item:hover {
+  background: var(--hover);
+}
+
+.version-actions-item.danger {
+  color: var(--danger);
+}
+
+.version-actions-item.danger:hover {
+  background: rgba(201, 76, 76, 0.1);
+}
+
+/* ── Card footer buttons: "Live Preview" + "Review" side by side ── */
+.proto-card-btn-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.proto-card-btn-row .proto-live-btn-full {
+  margin-top: 0;
+  flex: 1;
+}
+
+.proto-review-btn-full {
+  flex: 1;
+  border-radius: 8px;
+  justify-content: center;
+  font-size: 13px;
+  padding: 10px 14px;
+}
+
+/* ── Prototypes page: a plain list of projects, each linking to its own
+   Prototypes view via "View all prototype" ── */
+.proto-project-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.proto-project-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  cursor: pointer;
+  user-select: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.proto-project-row:hover {
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1);
+  transform: translateY(-1px);
+}
+
+.proto-project-row-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.proto-project-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.proto-project-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0 0 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proto-project-meta {
+  font-size: 12.5px;
+}
+
+.proto-view-all-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .proto-project-row {
+    flex-wrap: wrap;
+  }
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   prototype-review.css
+   Full-screen "Review" overlay opened from the Prototypes page — a Figma-
+   style canvas with click-to-place pinned comments and a comments sidebar.
+   Relies on the same CSS variables defined in prototype.css (--accent,
+   --border, --muted, --danger, --surface, etc).
+   ──────────────────────────────────────────────────────────────────────── */
+
+.review-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: #eef1f5;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Top bar ── */
+.review-topbar {
+  flex: 0 0 auto;
+  height: 54px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #1b222c;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.review-topbar-left,
+.review-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.review-topbar .icon-btn {
+  color: #cbd5e1;
+}
+
+.review-topbar .icon-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.review-topbar-right .btn.secondary {
+  background: transparent;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.review-topbar-right .btn.secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Toolbar show/hide button — first item on the right, controls whether the
+   markup-tool row (comment/rectangle/arrow/pencil/text/hand) is rendered. */
+.review-toolbar-toggle {
+  margin-right: 2px;
+}
+
+/* Floating panel-open buttons, shown over the canvas (not in the header)
+   whenever the Preview/Comments sidebar they control is currently closed.
+   Fixed to the viewport rather than the scrolling canvas so they stay put
+   at the edge of the workspace no matter how far the canvas is scrolled. */
+.review-canvas-float-toggle {
+  position: fixed;
+  top: 66px;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #475569;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 8px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.14);
+  z-index: 40;
+}
+
+.review-canvas-float-toggle:hover {
+  color: #1b222c;
+  background: #f8fafc;
+}
+
+.review-canvas-float-toggle--left {
+  left: 30px;
+}
+
+.review-canvas-float-toggle--right {
+  right: 30px;
+}
+
+/* Delete (×) tools. */
+.review-markup-delete {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #ef4444;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 5;
+}
+
+.review-markup-delete:hover {
+  background: #ef4444;
+  color: #fff;
+}
+
+/* ── Breadcrumb path: Prototype > prototype name > Versions ── */
+.review-breadcrumb {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.review-crumb {
+  font-size: 13px;
+  color: #9aa7b8;
+  white-space: nowrap;
+}
+
+.review-crumb-sep {
+  color: #5b6472;
+  flex: 0 0 auto;
+}
+
+.review-crumb-name {
+  color: #fff;
+  font-weight: 600;
+  max-width: 32vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: transparent;
+  border: none;
+  padding: 4px 8px;
+  margin: 0 -8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.review-crumb-name:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.review-crumb-versions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: #fff;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.review-crumb-versions:hover,
+.review-crumb-versions.open {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.review-crumb-caret {
+  transition: transform 0.12s;
+}
+
+.review-crumb-versions.open .review-crumb-caret {
+  transform: rotate(180deg);
+}
+
+/* ── "Versions" breadcrumb dropdown (matches Version history popover) ── */
+.review-versions-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 300px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  z-index: 10;
+}
+
+.review-versions-dropdown-head {
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.review-versions-dropdown-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.review-versions-dropdown-subtitle {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-versions-dropdown-actions {
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.review-versions-dropdown-actions .btn.secondary {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.review-versions-dropdown-list {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.review-versions-dropdown-row {
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.review-versions-dropdown-row:hover {
+  background: #f8fafc;
+}
+
+.review-versions-dropdown-row.active {
+  background: #eaf6fb;
+}
+
+.review-versions-dropdown-row-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+}
+
+.review-versions-dropdown-row .review-version-delete {
+  opacity: 0;
+}
+
+.review-versions-dropdown-row:hover .review-version-delete {
+  opacity: 1;
+}
+
+.review-versions-dropdown-row-version {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.review-versions-dropdown-row-badge {
+  font-size: 10px;
+  font-weight: 700;
+  color: #065f46;
+  background: #d1fae5;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.review-versions-dropdown-row-meta {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+/* ── Annotation tool icon cluster ── */
+.review-tool-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.review-arrow-icon {
+  transform: rotate(45deg);
+}
+
+.review-topbar-divider {
+  width: 1px;
+  height: 22px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* ── Zoom controls ── */
+.review-zoom-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.review-zoom-value {
+  font-size: 12.5px;
+  color: #cbd5e1;
+  min-width: 36px;
+  text-align: center;
+}
+
+/* ── Review status chips: Needs changes / Approve / Review ── */
+.review-status-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.review-status-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.review-status-chip.needs-changes {
+  background: #fde3d3;
+  color: #b3541e;
+}
+
+.review-status-chip.needs-changes:hover {
+  background: #fbd3b8;
+}
+
+.review-status-chip.approve {
+  background: #cdf0e3;
+  color: #0f7a5c;
+}
+
+.review-status-chip.approve:hover {
+  background: #b7e9d6;
+}
+
+.review-status-chip.review {
+  background: #d8e6ff;
+  color: #1155cc;
+}
+
+.review-status-chip.review:hover {
+  background: #c3d9ff;
+}
+
+/* ── Body: canvas + sidebar ── */
+.review-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.review-canvas-wrap {
+  position: relative;
+  flex: 1;
+  overflow: auto;
+  background: #dde3ea;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.review-canvas {
+  position: relative;
+  background: #fff;
+  width: 100%;
+  max-width: 1180px;
+  min-height: calc(100% - 48px);
+  margin: 24px auto 0;
+  flex: 0 0 auto;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 4px 30px rgba(15, 23, 42, 0.18);
+  transform-origin: top center;
+  transition: transform 0.08s ease-out;
+}
+
+/* Hand tool active: grab cursor for panning, Ctrl+scroll / Ctrl +/- to zoom */
+.review-canvas-wrap.hand-tool {
+  cursor: grab;
+}
+
+.review-canvas-wrap.hand-tool:active {
+  cursor: grabbing;
+}
+
+/* NOTE: .review-canvas intentionally keeps the SAME max-width (1180px)
+   whether or not the Versions/Comments sidebars are open. The canvas hosts
+   a *responsive* prototype (img/iframe) — if we let it stretch wider when
+   the sidebars close, the prototype's own layout reflows (e.g. a grid gets
+   more columns), which physically moves elements on screen. Comment pins
+   are stored as a % of the canvas's width/height, so a pin left on element
+   X before the reflow ends up pointing at empty space after it. Keeping
+   the canvas width fixed is what keeps every pin locked to the element it
+   was actually left on, no matter which sidebars are open. */
+
+.review-canvas-media {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 720px;
+  border: 0;
+  background: #fff;
+  object-fit: contain;
+}
+
+/* Click-catching layer that hosts pins + the new-comment composer.
+   Inert (pointer-events: none) unless the comment tool is active, so the
+   underlying prototype behaves normally in pointer mode; pins/composer stay
+   clickable either way via their own pointer-events override below. */
+.review-canvas-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.review-canvas-overlay.comment-mode {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+
+.review-canvas-overlay.hand-mode {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.review-canvas-overlay.hand-mode:active {
+  cursor: grabbing;
+}
+
+/* ── Markup shapes (rectangle / arrow / pencil / text) ── */
+.review-markup-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.review-markup-rect {
+  fill: rgba(239, 68, 68, 0.08);
+  stroke: #ef4444;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.review-markup-rect.drawing {
+  stroke-dasharray: 5;
+}
+
+.review-markup-arrow {
+  stroke: #ef4444;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.review-markup-arrowhead {
+  fill: #ef4444;
+}
+
+.review-markup-pencil {
+  stroke: #ef4444;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Placed shapes (not the in-progress "drawing" preview) can be hovered even
+   though the overlay itself ignores pointer events while the pointer tool
+   is active — this is what lets the delete (×) handle appear on hover. */
+.review-markup-rect:not(.drawing),
+.review-markup-arrow:not(.drawing),
+.review-markup-arrowhead,
+.review-markup-pencil:not(.drawing) {
+  pointer-events: auto;
+}
+
+.review-markup-text {
+  position: absolute;
+  transform: translate(0, -4px);
+  z-index: 6;
+  background: #fff;
+  border: 1px solid #ef4444;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 12.5px;
+  color: #b91c1c;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+
+.review-markup-text-input {
+  position: absolute;
+  transform: translate(0, -4px);
+  z-index: 7;
+  background: #fff;
+  border: 1px solid #ef4444;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 12.5px;
+  color: #b91c1c;
+  font-weight: 600;
+  outline: none;
+  min-width: 80px;
+  pointer-events: auto;
+}
+
+.review-canvas-overlay .review-pin,
+.review-canvas-overlay .review-pin-composer {
+  pointer-events: auto;
+}
+
+/* ── Pins ── */
+.review-pin {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  transform: translate(-50%, -100%);
+  cursor: pointer;
+  z-index: 6;
+}
+
+.review-pin.selected .review-avatar {
+  box-shadow: 0 0 0 3px var(--accent), 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+.review-pin-avatar-2 {
+  position: absolute;
+  right: -8px;
+  bottom: -4px;
+}
+
+.review-pin-composer {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  transform: translate(-50%, -100%);
+  z-index: 30;
+}
+
+/* ── Avatars ── */
+.review-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 700;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+}
+
+.review-avatar-md {
+  width: 32px;
+  height: 32px;
+  font-size: 12.5px;
+}
+
+.review-avatar-sm {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
+  border-width: 1.5px;
+}
+
+/* ── Hover popover on a pin (dark card, like the Figma reference) ── */
+.review-pin-popover {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  transform: translateX(-50%);
+  width: 230px;
+  background: #1e2530;
+  color: #fff;
+  border-radius: 10px;
+  padding: 10px 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  /* Was `none` — which silently made the whole popover, including its
+     reply input and Reply button, un-clickable (clicks fell straight
+     through to whatever's underneath). It also meant hovering the popover
+     itself didn't count as hovering the pin, so moving the cursor from the
+     small pin circle down into the popover looked like leaving it, and the
+     popover would vanish before you could reach the reply box. */
+  pointer-events: auto;
+  z-index: 20;
+  animation: review-pop-in 0.12s ease;
+}
+
+/* Bridges the visual gap between the pin and the popover below/above it
+   with an invisible hit-target, so a quick mouse movement through that gap
+   doesn't register as "left the pin" for an instant and close the popover
+   before the cursor arrives. */
+.review-pin-popover::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 10px;
+}
+
+.review-pin-popover:not(.above)::before {
+  top: -10px;
+}
+
+.review-pin-popover.above::before {
+  bottom: -10px;
+}
+
+.review-pin-popover.above {
+  top: auto;
+  bottom: calc(100% + 10px);
+}
+
+.review-pin-popover-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.review-pin-popover-author {
+  font-weight: 700;
+  font-size: 12.5px;
+}
+
+.review-pin-popover-time {
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.review-pin-popover-body {
+  margin-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #e2e8f0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.review-pin-popover-replies {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #7dd3fc;
+  font-weight: 600;
+}
+
+/* mnbvcxzlkj — the popover itself is click-through (pointer-events: none)
+   so it doesn't steal hover off the canvas; the reply form is the one bit
+   inside it that needs to actually be clickable/typeable */
+.review-pin-popover .review-reply-form {
+  pointer-events: auto;
+  margin: 8px 0 0;
+}
+
+.review-pin-popover .review-reply-form input {
+  color: #1e2530;
+}
+
+@keyframes review-pop-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* ── New-comment composer (click-to-place, Figma style) ── */
+.review-composer-box {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  transform: translateX(-50%);
+  width: 260px;
+  background: #fff;
+  border-radius: 10px;
+  padding: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  z-index: 25;
+}
+
+.review-composer-box.above {
+  top: auto;
+  bottom: calc(100% + 10px);
+}
+
+.review-composer-box textarea {
+  width: 100%;
+  min-height: 64px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  resize: vertical;
+  outline: none;
+}
+
+.review-composer-box textarea:focus {
+  border-color: var(--accent);
+}
+
+.review-composer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.review-composer-actions .btn {
+  padding: 6px 14px;
+  font-size: 12.5px;
+}
+
+/* ── Floating pointer/comment tool switcher, bottom-center of the canvas ── */
+.review-toolbar {
+  position: sticky;
+  bottom: 20px;
+  margin: 16px auto 20px;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 999px;
+  background: #1e2530;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  z-index: 50;
+  flex: 0 0 auto;
+}
+
+.review-toolbar button {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.review-toolbar button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.review-toolbar button.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.review-hint {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1e2530;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+  z-index: 15;
+}
+
+/* ── Sidebar ── */
+.review-sidebar {
+  width: 320px;
+  flex: 0 0 320px;
+  background: #fff;
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.review-sidebar-head {
+  flex: 0 0 auto;
+  padding: 16px 16px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.review-comment-count {
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.review-sidebar-search.search-box {
+  width: auto;
+  margin: 12px 16px 4px;
+}
+
+.review-sidebar-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px 20px;
+}
+
+.review-thread {
+  padding: 12px;
+  border-radius: 10px;
+  margin-bottom: 6px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.review-thread:hover {
+  background: #f8fafc;
+}
+
+.review-thread.active {
+  background: #eaf6fb;
+  border-color: #bfe0e8;
+}
+
+.review-thread-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.review-thread-head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.review-thread-author {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.review-thread-time {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.review-thread-delete {
+  opacity: 0;
+  transition: opacity 0.12s;
+  flex: 0 0 auto;
+}
+
+.review-thread:hover .review-thread-delete,
+.review-reply:hover .review-thread-delete {
+  opacity: 1;
+}
+
+.review-thread-body {
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.45;
+  margin: 6px 0 4px 40px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.review-replies-toggle {
+  margin-left: 40px;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+.review-replies {
+  margin: 8px 0 0 40px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.review-reply {
+  display: flex;
+  gap: 8px;
+}
+
+.review-reply-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.review-reply-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.review-reply-body {
+  font-size: 12.5px;
+  color: var(--text);
+  margin-top: 2px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.review-reply-form {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0 0 40px;
+}
+
+.review-reply-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.review-reply-form input:focus {
+  border-color: var(--accent);
+}
+
+.review-reply-form button {
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 12.5px;
+  cursor: pointer;
+  padding: 4px 6px;
+  white-space: nowrap;
+}
+
+.review-reply-form button:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+@media (max-width: 860px) {
+  .review-sidebar {
+    width: 280px;
+    flex-basis: 280px;
+  }
+}
+
+/* Pressed state for the Versions/Comments toggle buttons in the dark top bar */
+.review-topbar .icon-btn.active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* ── Left sidebar: version history ── */
+.review-versions-sidebar {
+  width: 180px;
+  flex: 0 0 180px;
+  background: #fff;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.review-versions-sidebar--single {
+  height: fit-content;
+  align-self: flex-start;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0 0 10px 0;
+}
+
+.review-versions-sidebar--single .review-versions-list {
+  overflow: visible;
+}
+
+.review-versions-sidebar--pdf {
+  width: 380px;
+  flex: 0 0 380px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  max-height: 100%;
+  align-self: stretch;
+  min-height: 0;
+}
+
+@media (max-width: 860px) {
+  .review-versions-sidebar--pdf {
+    width: 220px;
+    flex-basis: 220px;
+  }
+}
+
+.review-versions-head {
+  flex: 0 0 auto;
+  padding: 16px 16px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  font-size: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.review-versions-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 8px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.review-version-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.review-version-row:hover {
+  background: #f8fafc;
+}
+
+.review-version-row.active {
+  background: #eaf6fb;
+  border-color: #bfe0e8;
+}
+
+.review-version-icon {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+  background: #64748b;
+}
+
+.review-version-row.active .review-version-icon,
+.review-version-row.is-current .review-version-icon {
+  background: var(--accent);
+}
+
+.review-version-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.review-version-delete {
+  flex: 0 0 auto;
+  opacity: 0;
+  color: #64748b;
+  transition: opacity 0.12s, color 0.12s, background 0.12s;
+}
+
+.review-version-row:hover .review-version-delete,
+.review-version-card:hover .review-version-delete {
+  opacity: 1;
+}
+
+.review-version-delete:hover {
+  color: var(--danger);
+  background: #fee2e2;
+}
+
+.review-version-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.review-version-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.review-version-current-badge {
+  font-size: 10px;
+  font-weight: 700;
+  color: #065f46;
+  background: #d1fae5;
+  padding: 1px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.review-version-label {
+  font-size: 12px;
+  color: var(--text);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-version-meta {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+.review-version-restore {
+  margin-top: 6px;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.review-version-restore:hover {
+  text-decoration: underline;
+}
+
+.review-versions-empty {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* ── Version card — same look as the main prototype cards ── */
+.review-version-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+
+.review-version-card:hover {
+  border-color: #cbd5e1;
+}
+
+.review-version-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.review-version-card-thumb {
+  position: relative;
+  width: 100%;
+  padding-top: 60%;
+  background: linear-gradient(135deg, #eef2f7, #e3e8f0);
+  overflow: hidden;
+}
+
+.review-version-card-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.review-version-card-badges {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+}
+
+.review-version-card-badges .badge {
+  padding: 2px 8px;
+  font-size: 10px;
+  border-radius: 20px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.review-version-card .review-version-delete {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.review-version-card .review-version-info {
+  padding: 5px 6px 6px;
+}
+
+.review-version-card .review-version-title {
+  font-size: 11px;
+}
+
+.review-version-card .review-version-meta,
+.review-version-card .review-version-label {
+  font-size: 9.5px;
+}
+
+.review-pdf-pages-list {
+  flex: 1 1 0;
+  padding: 10px 12px 18px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+      overflow-y: scroll;
+    height: 100%;
+}
+
+button.review-pdf-page-thumb{
+  min-height: 450px;
+}
+.review-pdf-pages-list {
+  scrollbar-width: auto;
+  scrollbar-color: #94a3b8 #e2e8f0;
+}
+
+.review-pdf-pages-list::-webkit-scrollbar {
+  width: 12px;
+}
+
+.review-pdf-pages-list::-webkit-scrollbar-track {
+  background: #e2e8f0;
+  border-radius: 999px;
+}
+
+.review-pdf-pages-list::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 999px;
+  border: 3px solid #e2e8f0;
+}
+
+.review-pdf-pages-list::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+.review-pdf-page-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  background: none;
+  overflow: hidden;
+  cursor: pointer;
+  width: 100%;
+  background: #f6f7f9;
+  padding: 12px;
+  border: 1px solid #d8dde4;
+  border-radius: 12px;
+  transition: .2s;
+}
+
+.review-pdf-page-thumb:hover {
+  border-color: #0b84ff;
+  transform: translateY(-1px);
+}
+
+.review-pdf-page-thumb.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  border: 2px solid #1677ff;
+  background: #eef6ff;
+}
+
+.review-pdf-page-thumb img {
+  border-bottom: 1px solid var(--border);
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: contain;
+  background: white;
+  border: 1px solid #ececec;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+}
+
+.review-pdf-page-label {
+  padding: 5px 6px 6px;
+  text-align: left;
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #666;
+}
+
+.review-pdf-page-thumb.active .review-pdf-page-label {
+  color: var(--accent);
+}
+
+.review-pdf-pages-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 8px;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-align: center;
+}
+
+/* ── Main-canvas loading state while pdf.js renders the first page ── */
+.review-pdf-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 320px;
+  width: 100%;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.review-pdf-loading-spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+
+/* ── Banner shown across the canvas top when browsing a historical version ── */
+.review-version-banner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #fef3c7;
+  color: #7c5a0a;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-bottom: 1px solid #f3d98a;
+}
+
+.review-version-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.review-version-banner button {
+  border: none;
+  background: rgba(124, 90, 10, 0.12);
+  color: #7c5a0a;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.review-version-banner button:hover {
+  background: rgba(124, 90, 10, 0.2);
+}
+
+.review-canvas-media.with-banner {
+  padding-top: 42px;
+  box-sizing: border-box;
+}
+
+/* ── Inline comment editing ── */
+.review-thread-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.12s;
+  flex: 0 0 auto;
+}
+
+.review-thread:hover .review-thread-actions,
+.review-reply:hover .review-thread-actions {
+  opacity: 1;
+}
+
+.review-thread-actions .icon-btn {
+  padding: 3px;
+}
+
+.review-edited-tag {
+  font-size: 10.5px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.review-edit-box {
+  margin: 6px 0 4px 40px;
+}
+
+.review-edit-box textarea {
+  width: 100%;
+  min-height: 56px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 12.5px;
+  resize: vertical;
+  outline: none;
+}
+
+.review-edit-box-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.review-edit-box-actions button {
+  border: none;
+  background: none;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.review-edit-box-actions .save {
+  color: #fff;
+  background: var(--accent);
+}
+
+.review-edit-box-actions .save:hover {
+  background: var(--accent-hover);
+}
+
+.review-edit-box-actions .cancel {
+  color: var(--muted);
+}
+
+.review-edit-box-actions .cancel:hover {
+  background: var(--bg);
+}
+
+/* Disabled comment-tool buttons while browsing an older version (read-only) */
+.review-toolbar button:disabled,
+.review-tool-group .icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.review-toolbar button:disabled:hover,
+.review-tool-group .icon-btn:disabled:hover {
+  background: transparent;
+  color: #cbd5e1;
+}
+
+/* Disabled "Restore" link/button while a restore is in progress */
+.review-version-restore:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+.review-version-banner button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

@@ -1,0 +1,12 @@
+-- REWRITTEN 2026-09-16 -- intentional no-op.
+--
+-- This migration originally ran:
+--   ALTER TABLE "seo_keywords" RENAME COLUMN "rank" TO "rank_position";
+-- against a "seo_keywords" table that no migration in this repo ever
+-- created, and that failed with P3018 / 42P01 once "seo_keywords" was
+-- dropped (relation "seo_keywords" does not exist -- there was nothing to
+-- rename a column on). Since the rewritten 20260914000000_add_seo_dashboard
+-- migration now creates "seo_keywords" with the column already named
+-- "rank_position" from the start, no rename is needed. This file is kept
+-- (rather than deleted) so the migration name/timestamp stays stable, but
+-- it intentionally contains no SQL.

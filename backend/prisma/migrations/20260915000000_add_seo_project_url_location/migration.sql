@@ -1,0 +1,14 @@
+-- REWRITTEN 2026-09-16 -- intentional no-op.
+--
+-- This migration originally ran:
+--   ALTER TABLE "seo_projects" ADD COLUMN "website_url" ...
+--   ALTER TABLE "seo_projects" ADD COLUMN "location" ...
+-- against a "seo_projects" table that no migration in this repo ever
+-- created (it existed from an earlier, unmigrated `prisma db push`). Since
+-- all seo_* tables have since been dropped, and the rewritten
+-- 20260914000000_add_seo_dashboard migration now creates "seo_projects"
+-- with "website_url" and "location" already present, there is nothing
+-- left for this migration to do. It is kept in the history (rather than
+-- deleted) so migration file names/timestamps stay stable for anyone who
+-- already has this migration recorded, but it intentionally contains no
+-- SQL.

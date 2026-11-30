@@ -1,0 +1,51 @@
+# ── Dependencies ────────────────────────────────────────────────
+node_modules/
+
+# ── Build output (built by CI / `npm run build`, never committed) ─
+frontend/dist/
+dist/
+build/
+.vite/
+
+# ── Environment & secrets ───────────────────────────────────────
+# Real credentials live only on the machine/server (and in GitHub Secrets).
+.env
+.env.*
+.envu
+!.env.example
+# Frontend build-time URLs only (no secrets) — needed by `npm run dev` / `npm run build`.
+!frontend/.env.development
+!frontend/.env.production
+
+# ── Database dumps & backups (may contain real user data) ───────
+*.dump
+*.sql
+!backend/002_seed.sql
+!backend/prisma/migrations/**/*.sql
+*.zip
+*.bak
+
+# ── User uploads (runtime data, served from the server) ─────────
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# ── Logs ────────────────────────────────────────────────────────
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ── OS / editor ─────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
+.vscode/*
+!.vscode/extensions.json
+
+# ── Local tooling ───────────────────────────────────────────────
+.claude/settings.local.json
+coverage/
+.ftp-deploy-sync-state.json
