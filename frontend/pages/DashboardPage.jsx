@@ -257,7 +257,7 @@ export default function DashboardPage({ roleView }) {
         </div>
       </section>
 
-      <section className="dashboard-grid">
+      <section className="dashboard-grid dashboard-home-grid">
         {stats.map((s) => (
           <div
             className={`stat-card${s.onClick ? " clickable" : ""}`}

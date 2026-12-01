@@ -3385,6 +3385,19 @@ button.published-btn:hover {
   overflow: hidden;
 }
 
+/* At 900px and below the page header stacks, so the filter button sits on the
+   LEFT. The panel above opens leftwards from the button's right edge, which
+   pushed it ~119px off screen at 601–900px (tablets). Open it to the right of
+   the button instead and keep it inside the viewport. (≤600px tightens the
+   width further, see section 9b.) */
+@media (max-width: 900px) {
+  .project-filter-panel {
+    left: 0;
+    right: auto;
+    max-width: calc(100vw - 32px - var(--safe-left) - var(--safe-right));
+  }
+}
+
 .project-filter-search {
   position: relative;
   padding: 10px;
@@ -5321,6 +5334,43 @@ header.topbar.p-topbar {
   .main {
     padding-left: max(24px, var(--safe-left));
     padding-right: max(24px, var(--safe-right));
+  }
+
+  /* Home dashboard: with the sidebar visible, 5 stat cards were only
+     ~114–173px wide and their labels spilled out. Use 3 columns (3 + 2),
+     the same as at 900px and below. */
+  .dashboard-home-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .dashboard-home-grid > .dashboard-main {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Home dashboard stat cards: when a card is too narrow for icon + label side
+   by side (e.g. 1200–1330px with 5 columns), put the label under the icon
+   instead of letting it overflow. Measured on the card itself, not the screen.
+   The container width is the card's CONTENT box (no padding): icon + label +
+   arrow need ~145px, so stack at 150px and below. Cards in a row share one
+   height so a wrapped caption ("Approved Promotions") doesn't make one taller. */
+.dashboard-home-grid {
+  align-items: stretch;
+}
+
+.dashboard-home-grid > .stat-card {
+  container-type: inline-size;
+}
+
+@container (max-width: 150px) {
+  .dashboard-home-grid .stat-card-top {
+    align-items: flex-start;
+  }
+
+  .dashboard-home-grid .icon-label {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
   }
 }
 

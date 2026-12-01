@@ -132,3 +132,39 @@ test("@responsive grid cards keep the ⋮ menu in the top-right corner", async (
   expect(menuBox.y - cardBox.y).toBeLessThan(40);
   expect(cardBox.x + cardBox.width - (menuBox.x + menuBox.width)).toBeLessThan(40);
 });
+
+test("dashboard stat cards keep icon, label and arrow inside the card from 900px up", async ({ page, loginAs }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "resizes the viewport itself; run once");
+  await loginAs("superAdmin");
+  for (const width of [901, 1024, 1100, 1200, 1280, 1366]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("");
+    await expect(page.locator(".dashboard-home-grid .stat-card").first()).toBeVisible();
+    const sticking = await page.evaluate(() =>
+      [...document.querySelectorAll(".dashboard-home-grid > .stat-card")].flatMap((card) => {
+        const c = card.getBoundingClientRect();
+        const cs = getComputedStyle(card);
+        const right = c.right - parseFloat(cs.paddingRight) + 0.5;
+        return [...card.querySelectorAll(".stat-label, .stat-arrow, .stat-sub, .stat-value")]
+          .filter((el) => el.getBoundingClientRect().right > right)
+          .map((el) => `${card.querySelector(".stat-label")?.textContent.trim()}: ${el.className}`);
+      }));
+    expect(sticking, `text sticking out of stat cards at ${width}px`).toEqual([]);
+  }
+});
+
+test("@responsive dashboard 'All Projects' filter opens fully on screen and filters", async ({ page, loginAs }) => {
+  await loginAs("superAdmin");
+  await page.goto("");
+  await page.locator(".project-filter-trigger").click();
+  const panel = page.locator(".project-filter-panel");
+  await expect(panel).toBeVisible();
+  const box = await panel.boundingBox();
+  const vw = page.viewportSize().width;
+  expect(box.x, "panel starts off the left edge").toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, "panel runs off the right edge").toBeLessThanOrEqual(vw);
+  const option = panel.getByText("Cognesense Projects", { exact: true });
+  await expect(option).toBeVisible();
+  await option.click();
+  await expect(page.locator(".project-filter-label")).toHaveText("Cognesense Projects");
+});
