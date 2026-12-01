@@ -92,6 +92,31 @@ test("@responsive modals fit the viewport (New Project, Share Campaign)", async 
   expectCleanBrowser(monitor);
 });
 
+test("@responsive calendar header buttons fit, don't overlap and are easy to tap (DEF-011)", async ({ page, loginAs }, testInfo) => {
+  await loginAs("superAdmin");
+  await page.goto("calendar");
+  const head = page.locator(".calendar-head-btn");
+  await expect(head).toBeVisible();
+  const vw = page.viewportSize().width;
+  const boxes = await head.locator(":scope > *").evaluateAll((els) => els.map((el) => {
+    const r = el.getBoundingClientRect();
+    return { tag: el.tagName.toLowerCase(), text: (el.innerText || el.value || "").trim().slice(0, 30), x: r.x, y: r.y, w: r.width, h: r.height, clipped: el.scrollWidth > el.clientWidth + 1 };
+  }));
+  expect(boxes.length).toBeGreaterThanOrEqual(3);
+  for (const b of boxes) {
+    expect.soft(b.x, `${b.text} starts on screen`).toBeGreaterThanOrEqual(0);
+    expect.soft(b.x + b.w, `${b.text} ends on screen`).toBeLessThanOrEqual(vw + 1);
+    expect.soft(b.h, `${b.text} is at least 36px tall`).toBeGreaterThanOrEqual(36);
+    expect.soft(b.clipped, `${b.text} text not clipped`).toBe(false);
+  }
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    const overlap = a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1;
+    expect.soft(overlap, `${a.text} / ${b.text} overlap`).toBe(false);
+  }
+  await head.screenshot({ path: `e2e-results/screenshots/${testInfo.project.name}-calendar-header.png` });
+});
+
 test("@responsive grid cards keep the ⋮ menu in the top-right corner", async ({ page, loginAs }) => {
   await loginAs("superAdmin");
   await page.goto("admins");

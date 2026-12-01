@@ -196,7 +196,7 @@ function CaptionFieldsGroup({ captions, onChange, kind }) {
   );
 }
 
-function FileRow({ required, onRemove, showRemove, accept, label, kind, onKindChange, captions, onCaptionChange }) {
+function FileRow({ required, onRemove, showRemove, accept, label, kind, onKindChange, captions, onCaptionChange, hideCaptions = false }) {
   const [error, setError] = useState("");
   const inputRef = useRef(null);
 
@@ -234,7 +234,13 @@ function FileRow({ required, onRemove, showRemove, accept, label, kind, onKindCh
           {error}
         </div>
       )}
-      <CaptionFieldsGroup captions={captions} onChange={onCaptionChange} kind={kind} />
+      {hideCaptions ? (
+        // E-mail creatives have no social captions; keep the per-platform caption
+        // arrays aligned with `files` by sending empty values (as on live).
+        PLATFORMS.map((p) => <input key={p.key} type="hidden" name={p.hidden} value="" />)
+      ) : (
+        <CaptionFieldsGroup captions={captions} onChange={onCaptionChange} kind={kind} />
+      )}
     </div>
   );
 }
@@ -318,7 +324,7 @@ function ExistingFileNotice({ fileName, fileType, url }) {
 
 // Stores per-platform captions for each uploaded file, aligned with the files array across supported social platforms.
 
-export default function SlideFileUploadFields({ required, isSocial, fieldLabel, editVersion = null }) {
+export default function SlideFileUploadFields({ required, isSocial, fieldLabel, editVersion = null, hideCaptions = false }) {
   // Social campaigns accept images, videos, and PDFs (PDFs render as a slideshow, same as email).
   // Images are restricted to JPEG in the picker itself — Instagram's publish API only accepts JPEG.
 
@@ -409,6 +415,7 @@ export default function SlideFileUploadFields({ required, isSocial, fieldLabel, 
             label={row.label}
             kind={row.kind}
             captions={row.captions}
+            hideCaptions={hideCaptions}
             onKindChange={(kind) => updateRow(row.id, { kind })}
             onCaptionChange={(platform, value) => updateRowCaption(row.id, platform, value)}
             onRemove={() => setRows((prev) => prev.filter((r) => r.id !== row.id))}

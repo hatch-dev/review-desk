@@ -1,0 +1,71 @@
+/* SEO Reports page — restored verbatim from the live build (Oct 27). */
+
+.rp-head {
+  margin-bottom:16px;
+}
+
+.rp-head h1 {
+  font-size:20px;
+  margin-bottom:3px;
+}
+
+.rp-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+  gap:14px;
+}
+
+.rp-card {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:8px;
+  padding:20px;
+}
+
+.rp-card h3 {
+  font-size:16px;
+  margin:4px 0 0;
+}
+
+.rp-card p {
+  margin:0 0 6px;
+  font-size:13px;
+}
+
+.rp-icon {
+  width:40px;
+  height:40px;
+  border-radius:50%;
+  background:var(--accent-light);
+  color:var(--accent);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+.rp-message {
+  padding:10px 14px;
+  border-radius:8px;
+  font-size:13px;
+  margin:0 0 14px;
+}
+
+.rp-success {
+  background:#d1fae5;
+  color:#065f46;
+}
+
+.rp-error {
+  background:#fee2e2;
+  color:#991b1b;
+}
+
+@media (max-width: 640px) {
+
+  .rp-card .btn {
+    width:100%;
+    justify-content:center;
+  }
+
+}

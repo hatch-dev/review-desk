@@ -1,0 +1,95 @@
+/* SEO Documents page — rules copied from the live build CSS (Oct 27). */
+.documents-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.documents-head h1 {
+  font-size: 20px;
+  margin-bottom: 3px;
+}
+.documents-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.documents-filters .select-inline {
+  min-width: 170px;
+}
+.documents-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  padding: 0 10px;
+  flex: 1 1 240px;
+  max-width: 360px;
+}
+.documents-search input {
+  border: none;
+  outline: none;
+  padding: 8px 0;
+  font: inherit;
+  font-size: 13.5px;
+  width: 100%;
+  background: transparent;
+  color: var(--text);
+}
+.documents-name-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+.documents-name-cell svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.documents-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 48px 20px;
+  gap: 8px;
+}
+.documents-empty-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--accent-light);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+.documents-empty-icon svg {
+  width: 24px !important;
+  height: 24px !important;
+}
+.documents-empty-state h3 {
+  font-size: 16px;
+}
+.documents-empty-state .btn {
+  margin-top: 10px;
+}
+.documents-upload-note {
+  font-size: 12.5px;
+  padding: 0 20px 4px;
+}
+@media (max-width: 640px) {
+  .documents-filters .select-inline,
+  .documents-search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+}

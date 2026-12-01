@@ -10,8 +10,12 @@ import { errorAlert, successAlert } from "../utils/alerts";
 import { formatDateTime, idFromParam } from "../utils/helpers";
 import { SeverityBadge, splitUrl } from "../components/SeoContentBadges";
 import {
-  UrlTypeBadge, IndexabilityBadge, StatusCodeBadge, URL_TYPE_LABELS, CRAWLABILITY_LABELS, INDEXABILITY_LABELS,
+  UrlTypeBadge, IndexabilityBadge, StatusCodeBadge, CanonicalBadge, SitemapUrlStateBadge,
+  URL_TYPE_LABELS, CRAWLABILITY_LABELS, INDEXABILITY_LABELS, CANONICAL_LABELS,
 } from "../components/SeoTechnicalBadges";
+import {
+  SitemapPanel, RobotsPanel, CanonicalSummary, SiteAuditToolbar, HostVariants, HistoryDelta,
+} from "../components/seoTechnical/SiteAuditPanels";
 import "../styles/seoContent.css";
 import "../styles/seoTechnical.css";
 
@@ -20,6 +24,20 @@ const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 const SEVERITIES = ["critical", "warning", "notice"];
 const ISSUE_FILTERS = { severity: "", category: "", code: "" };
 const URL_FILTERS = { type: "", crawlability: "", indexability: "", statusClass: "", sort: "url:asc", presence: "" };
+const SITEMAP_FILTERS = { state: "" };
+const CANONICAL_FILTERS = { state: "" };
+const LINK_FILTERS = { kind: "orphan" };
+
+// Internal-link checks (tab "Internal Links").
+const LINK_CHECKS = [
+  { key: "orphan", label: "Orphan pages", hint: "In sitemap, not linked" },
+  { key: "no_inlinks", label: "No direct inlinks", hint: "Reached via redirect only" },
+  { key: "single_inlink", label: "Only one inlink", hint: "Weakly linked" },
+  { key: "no_outlinks", label: "No internal outlinks", hint: "Dead-end pages" },
+];
+
+// Canonical states that count as "Pages with Canonical Issues".
+const CANONICAL_PROBLEM_STATES = ["missing", "invalid", "conflicting", "redirect", "error", "blocked", "noindex", "self_normalized", "unverified"];
 
 const URL_SORTS = [
   { value: "url:asc", label: "URL (A–Z)" },
@@ -118,6 +136,13 @@ function HistoryModal({ seoProjectId, clientId, onClose }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Each completed crawl is compared with the previous completed crawl.
+  const rows = useMemo(() => items.map((c, i) => {
+    if (c.status !== "completed") return { ...c, prev: null };
+    const prev = items.slice(i + 1).find((p) => p.status === "completed") || null;
+    return { ...c, prev };
+  }), [items]);
+
   useEffect(() => {
     let cancelled = false;
     seoTechnicalAPI.crawls(seoProjectId, clientId)
@@ -147,10 +172,27 @@ function HistoryModal({ seoProjectId, clientId, onClose }) {
                       { key: "pages", header: "Crawlable", render: (c) => num(c.pagesCrawlable) },
                       { key: "redirects", header: "Redirects", render: (c) => num(c.redirects) },
                       { key: "broken", header: "Broken", render: (c) => num(c.brokenUrls) },
-                      { key: "issues", header: "Issues", render: (c) => num(c.issuesFound) },
+                      {
+                        key: "issues",
+                        header: "Issues",
+                        render: (c) => <>{num(c.issuesFound)}<HistoryDelta value={c.issuesFound} prev={c.prev?.issuesFound} /></>,
+                      },
+                      ...SEVERITIES.map((s) => ({
+                        key: s,
+                        header: s.charAt(0).toUpperCase() + s.slice(1),
+                        render: (c) => (c.issueSummary?.severity ? (
+                          <>
+                            {num(c.issueSummary.severity[s] || 0)}
+                            <HistoryDelta
+                              value={c.issueSummary.severity[s] || 0}
+                              prev={c.prev?.issueSummary?.severity ? c.prev.issueSummary.severity[s] || 0 : null}
+                            />
+                          </>
+                        ) : <span className="muted">—</span>),
+                      })),
                       { key: "note", header: "Note", render: (c) => c.errorMessage || (c.limitReached ? "URL limit reached" : "—") },
                     ]}
-                    data={items}
+                    data={rows}
                     itemLabel="crawls"
                     pageSize={10}
                     hideViewToggle
@@ -213,6 +255,17 @@ export default function SeoTechnicalPage() {
   const [search, setSearch] = useState("");
   const [issueFilters, setIssueFilters] = useState(ISSUE_FILTERS);
   const [urlFilters, setUrlFilters] = useState(URL_FILTERS);
+  const [sitemapFilters, setSitemapFilters] = useState(SITEMAP_FILTERS);
+  const [canonicalFilters, setCanonicalFilters] = useState(CANONICAL_FILTERS);
+  const [linkFilters, setLinkFilters] = useState(LINK_FILTERS);
+  const [linkSummary, setLinkSummary] = useState({ counts: {}, crawlLimitReached: false });
+
+  // robots.txt / sitemap / host-variant audit
+  const [siteAudit, setSiteAudit] = useState(null);
+  const [siteAuditError, setSiteAuditError] = useState("");
+  const [refreshingAudit, setRefreshingAudit] = useState(false);
+  const [sitemapStateCounts, setSitemapStateCounts] = useState({});
+  const [canonicalStateCounts, setCanonicalStateCounts] = useState({});
   const reqRef = useRef(0);
 
   const basePath = `/seo/clients/${parsedClientId}/projects/${parsedProjectId}`;
@@ -224,6 +277,7 @@ export default function SeoTechnicalPage() {
     setClient(null);
     setProject(null);
     setSummary(null);
+    setSiteAudit(null);
     Promise.all([seoClientsAPI.getOne(parsedClientId), getSeoProjectForClient(parsedClientId, parsedProjectId)])
       .then(([c, p]) => { if (!cancelled) { setClient(c); setProject(p); } })
       .catch((e) => { if (!cancelled) setError(e.message); })
@@ -251,6 +305,19 @@ export default function SeoTechnicalPage() {
     }
   }, [parsedProjectId, parsedClientId]);
 
+  const loadSiteAudit = useCallback(async () => {
+    try {
+      const data = await seoTechnicalAPI.siteAudit(parsedProjectId, parsedClientId);
+      if (data?.seoProjectId !== parsedProjectId) return null;
+      setSiteAudit(data);
+      setSiteAuditError("");
+      return data;
+    } catch (e) {
+      setSiteAuditError(e.message);
+      return null;
+    }
+  }, [parsedProjectId, parsedClientId]);
+
   const loadTable = useCallback(async () => {
     const reqId = ++reqRef.current;
     setTableLoading(true);
@@ -260,6 +327,17 @@ export default function SeoTechnicalPage() {
       let data;
       if (view === "issues") {
         data = await seoTechnicalAPI.issues({ ...base, ...issueFilters });
+      } else if (view === "sitemap") {
+        data = await seoTechnicalAPI.sitemapUrls({ ...base, state: sitemapFilters.state });
+        setSitemapStateCounts(data?.stateCounts || {});
+      } else if (view === "canonicals") {
+        data = await seoTechnicalAPI.canonicals({ ...base, state: canonicalFilters.state });
+        setCanonicalStateCounts(data?.stateCounts || {});
+      } else if (view === "links") {
+        data = await seoTechnicalAPI.internalLinks({ ...base, kind: linkFilters.kind });
+        if (reqId === reqRef.current) {
+          setLinkSummary({ counts: data?.counts || {}, crawlLimitReached: Boolean(data?.crawlLimitReached) });
+        }
       } else {
         const [sort, dir] = urlFilters.sort.split(":");
         data = await seoTechnicalAPI.urls({
@@ -281,9 +359,10 @@ export default function SeoTechnicalPage() {
     } finally {
       if (reqId === reqRef.current) setTableLoading(false);
     }
-  }, [parsedProjectId, parsedClientId, page, pageSize, search, view, issueFilters, urlFilters]);
+  }, [parsedProjectId, parsedClientId, page, pageSize, search, view, issueFilters, urlFilters, sitemapFilters, canonicalFilters, linkFilters]);
 
   useEffect(() => { if (projectReady) loadSummary(); }, [projectReady, loadSummary]);
+  useEffect(() => { if (projectReady) loadSiteAudit(); }, [projectReady, loadSiteAudit]);
   useEffect(() => { if (projectReady) loadTable(); }, [projectReady, loadTable]);
 
   useEffect(() => {
@@ -301,6 +380,7 @@ export default function SeoTechnicalPage() {
       const data = await loadSummary();
       if (!data || data.activeCrawl) return;
       loadTable();
+      loadSiteAudit();
       const finished = data.latestCrawl;
       if (finished && finished.id === watchId) {
         if (finished.status === "completed") successAlert("Technical crawl complete", `${finished.urlsSaved} URLs analysed.`);
@@ -308,7 +388,7 @@ export default function SeoTechnicalPage() {
       }
     }, POLL_MS);
     return () => clearInterval(timer);
-  }, [activeCrawl?.id, loadSummary, loadTable]);
+  }, [activeCrawl?.id, loadSummary, loadTable, loadSiteAudit]);
 
   const handleCrawl = async () => {
     if (starting || activeCrawl) return;
@@ -323,10 +403,13 @@ export default function SeoTechnicalPage() {
     }
   };
 
-  const switchView = (next, urlPreset = {}, issuePreset = {}) => {
+  const switchView = (next, urlPreset = {}, issuePreset = {}, sitemapPreset = {}, canonicalPreset = {}, linkPreset = {}) => {
     setView(next);
     setIssueFilters({ ...ISSUE_FILTERS, ...issuePreset });
     setUrlFilters({ ...URL_FILTERS, ...urlPreset });
+    setSitemapFilters({ ...SITEMAP_FILTERS, ...sitemapPreset });
+    setCanonicalFilters({ ...CANONICAL_FILTERS, ...canonicalPreset });
+    setLinkFilters({ ...LINK_FILTERS, ...linkPreset });
     setSearchInput("");
     setSearch("");
     setPage(1);
@@ -334,9 +417,36 @@ export default function SeoTechnicalPage() {
 
   const setIssueFilter = (key, value) => { setIssueFilters((p) => ({ ...p, [key]: value })); setPage(1); };
   const setUrlFilter = (key, value) => { setUrlFilters((p) => ({ ...p, [key]: value })); setPage(1); };
+  const setSitemapState = (state) => { setSitemapFilters({ state }); setPage(1); };
+  const setCanonicalState = (state) => { setCanonicalFilters({ state }); setPage(1); };
+  const setLinkKind = (kind) => { setLinkFilters({ kind }); setPage(1); };
+
+  const handleRefreshAudit = async () => {
+    if (refreshingAudit || activeCrawl) return;
+    setRefreshingAudit(true);
+    try {
+      const data = await seoTechnicalAPI.refreshSiteAudit({ seoProjectId: parsedProjectId, clientId: parsedClientId });
+      if (data?.seoProjectId === parsedProjectId) setSiteAudit(data);
+      setSiteAuditError("");
+      successAlert("robots.txt and sitemap re-checked");
+      loadSummary();
+      if (view === "sitemap" || view === "links") loadTable();
+    } catch (e) {
+      errorAlert("Could not re-check robots.txt and sitemap", e.message || "Please try again.");
+    } finally {
+      setRefreshingAudit(false);
+    }
+  };
+
   const openUrl = (urlId) => navigate(`${basePath}/technical/${urlId}`);
 
   const metrics = summary?.metrics;
+  const auditSummary = summary?.siteAudit || null;
+  const canonicalIssueCount = useMemo(() => {
+    const counts = summary?.canonicalCounts || {};
+    return CANONICAL_PROBLEM_STATES.reduce((sum, s) => sum + (counts[s] || 0), 0);
+  }, [summary]);
+
   const cards = useMemo(() => {
     if (!metrics) return [];
     return [
@@ -348,8 +458,14 @@ export default function SeoTechnicalPage() {
       { key: "broken", label: "Broken URLs", value: metrics.brokenUrls, icon: "alert", go: () => switchView("urls", { type: "client_error" }) },
       { key: "server", label: "Server Errors", value: metrics.serverErrors, icon: "alert", go: () => switchView("urls", { type: "server_error" }) },
       { key: "issues", label: "Technical Issues", value: metrics.technicalIssues, icon: "activity", go: () => switchView("issues") },
+      { key: "sitemap", label: "Sitemap URLs", value: auditSummary?.sitemapUrlCount ?? 0, icon: "link", go: () => switchView("sitemap") },
+      { key: "robots", label: "Blocked by Robots.txt", value: auditSummary?.robotsBlockedCount ?? 0, icon: "check", go: () => switchView("robots") },
+      { key: "canonicals", label: "Pages with Canonical Issues", value: canonicalIssueCount, icon: "search", go: () => switchView("canonicals") },
+      { key: "orphans", label: "Orphan Pages", value: auditSummary?.orphanPages ?? 0, icon: "link", go: () => switchView("links", {}, {}, {}, {}, { kind: "orphan" }) },
     ];
-  }, [metrics]);
+  }, [metrics, auditSummary, canonicalIssueCount]);
+
+  const openUrlItem = (url) => [{ key: "open", label: "Open URL", icon: "globe", onClick: () => window.open(url, "_blank", "noopener,noreferrer") }];
 
   const issueColumns = [
     {
@@ -366,13 +482,7 @@ export default function SeoTechnicalPage() {
     {
       key: "actions",
       header: "Actions",
-      render: (r) => (
-        <RowActionsMenu
-          onPreview={() => openUrl(r.urlId)}
-          previewLabel="URL Details"
-          extraItems={[{ key: "open", label: "Open URL", icon: "globe", onClick: () => window.open(r.url, "_blank", "noopener,noreferrer") }]}
-        />
-      ),
+      render: (r) => <RowActionsMenu onPreview={() => openUrl(r.urlId)} previewLabel="URL Details" extraItems={openUrlItem(r.url)} />,
     },
   ];
 
@@ -404,11 +514,92 @@ export default function SeoTechnicalPage() {
     {
       key: "actions",
       header: "Actions",
+      render: (r) => <RowActionsMenu onPreview={() => openUrl(r.id)} previewLabel="URL Details" extraItems={openUrlItem(r.url)} />,
+    },
+  ];
+
+  const sitemapColumns = [
+    { key: "loc", header: "Sitemap URL", render: (r) => <UrlCell url={r.loc} /> },
+    { key: "state", header: "State", render: (r) => <SitemapUrlStateBadge state={r.state} label={r.stateLabel} /> },
+    {
+      key: "status",
+      header: "HTTP Status",
+      render: (r) => (r.httpStatus == null
+        ? <span className="muted">Not checked</span>
+        : <StatusCodeBadge status={r.httpStatus} statusClass={`${Math.floor(r.httpStatus / 100)}xx`} />),
+    },
+    { key: "detail", header: "Detail", render: (r) => <span className="tech-cell-text" title={r.detail || ""}>{r.detail || "—"}</span> },
+    {
+      key: "final",
+      header: "Final URL",
+      render: (r) => (r.finalUrl ? <span className="content-truncate" title={r.finalUrl}>{r.finalUrl}</span> : <span className="muted">—</span>),
+    },
+    { key: "occurrences", header: "Listed", render: (r) => `${num(r.occurrences)}×` },
+    { key: "crawl", header: "In Crawl", render: (r) => (r.inCrawl ? "Yes" : "No") },
+    { key: "file", header: "Source File", render: (r) => <span className="content-truncate" title={r.sitemapUrl}>{r.sitemapUrl}</span> },
+    { key: "actions", header: "Actions", render: (r) => <RowActionsMenu extraItems={openUrlItem(r.loc)} /> },
+  ];
+
+  const canonicalColumns = [
+    { key: "url", header: "Page", render: (r) => <UrlCell url={r.url} /> },
+    { key: "state", header: "Canonical State", render: (r) => <CanonicalBadge state={r.canonicalStatus} /> },
+    {
+      key: "target",
+      header: "Canonical Target",
+      render: (r) => (r.canonicalTarget ? <span className="content-truncate" title={r.canonicalTarget}>{r.canonicalTarget}</span> : <span className="muted">—</span>),
+    },
+    {
+      key: "declared",
+      header: "Declared Value",
+      render: (r) => <span className="tech-cell-text" title={(r.canonicalUrls || []).join(", ")}>{(r.canonicalUrls || []).join(", ") || "—"}</span>,
+    },
+    { key: "status", header: "HTTP Status", render: (r) => <StatusCodeBadge status={r.httpStatus} statusClass={r.statusClass} /> },
+    { key: "indexability", header: "Indexability", render: (r) => <IndexabilityBadge value={r.indexability} /> },
+    {
+      key: "issues",
+      header: "Issues",
+      render: (r) => (r.issueCount ? (
+        <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+          <strong>{r.issueCount}</strong> <SeverityBadge severity={r.topSeverity} />
+        </span>
+      ) : <span className="badge content-small content-score-good">None</span>),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      render: (r) => <RowActionsMenu onPreview={() => openUrl(r.id)} previewLabel="URL Details" extraItems={openUrlItem(r.url)} />,
+    },
+  ];
+
+  const linkColumns = [
+    { key: "url", header: linkFilters.kind === "orphan" ? "Sitemap URL" : "Page", render: (r) => <UrlCell url={r.url} /> },
+    {
+      key: "status",
+      header: "HTTP Status",
+      render: (r) => (r.httpStatus == null
+        ? <span className="muted">—</span>
+        : <StatusCodeBadge status={r.httpStatus} statusClass={`${Math.floor(r.httpStatus / 100)}xx`} />),
+    },
+    { key: "inlinks", header: "Inlinks", render: (r) => num(r.inlinkCount) },
+    { key: "outlinks", header: "Internal Outlinks", render: (r) => (r.outlinkCount == null ? <span className="muted">Not crawled</span> : num(r.outlinkCount)) },
+    { key: "depth", header: "Click Depth", render: (r) => num(r.depth) },
+    {
+      key: "detail",
+      header: "Detail",
+      render: (r) => (
+        <span className="tech-cell-text" title={r.detail || r.source || ""}>
+          {r.detail || (r.source ? `Listed in ${r.source}` : "—")}
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Actions",
       render: (r) => (
         <RowActionsMenu
-          onPreview={() => openUrl(r.id)}
+          onPreview={r.urlId ? () => openUrl(r.urlId) : undefined}
           previewLabel="URL Details"
-          extraItems={[{ key: "open", label: "Open URL", icon: "globe", onClick: () => window.open(r.url, "_blank", "noopener,noreferrer") }]}
+          extraItems={openUrlItem(r.url)}
         />
       ),
     },
@@ -423,14 +614,34 @@ export default function SeoTechnicalPage() {
   const crawlBusy = starting || Boolean(activeCrawl);
   const hasData = Boolean(metrics && metrics.urlsDiscovered > 0);
   const isIssues = view === "issues";
+  const isUrls = view === "urls";
+  const isSitemap = view === "sitemap";
+  const isCanonicals = view === "canonicals";
+  const isRobots = view === "robots";
+  const isLinks = view === "links";
   const filtersActive = Boolean(search || (isIssues
     ? Object.values(issueFilters).some(Boolean)
-    : Object.entries(urlFilters).some(([k, v]) => (k === "sort" ? v !== URL_FILTERS.sort : Boolean(v)))));
+    : isSitemap ? sitemapFilters.state
+      : isCanonicals ? canonicalFilters.state
+        : !isLinks && Object.entries(urlFilters).some(([k, v]) => (k === "sort" ? v !== URL_FILTERS.sort : Boolean(v)))));
+  const canonicalCounts = summary?.canonicalCounts || {};
+  const canonicalTotal = Object.values(canonicalCounts).reduce((a, n) => a + n, 0);
+  const sitemapAudit = siteAudit?.sitemap || null;
+  const robotsAudit = siteAudit?.robots || null;
+  const columns = isIssues ? issueColumns : isSitemap ? sitemapColumns : isCanonicals ? canonicalColumns : isLinks ? linkColumns : urlColumns;
+  const itemLabel = isIssues ? "issues" : isSitemap ? "sitemap URLs" : isCanonicals || isLinks ? "pages" : "URLs";
+  const linkCounts = linkSummary.counts || {};
   const issueTypes = summary?.issueTypes || [];
   const issueCounts = summary?.issueCounts || {};
   const statusClasses = summary?.statusClasses || {};
   const severityCounts = summary?.severityCounts || {};
   const categoryCounts = summary?.categoryCounts || {};
+
+  const handleRowClick = isSitemap
+    ? undefined
+    : isLinks
+      ? (r) => { if (r.urlId) openUrl(r.urlId); }
+      : (r) => openUrl(isIssues ? r.urlId : r.id);
 
   return (
     <>
@@ -538,100 +749,194 @@ export default function SeoTechnicalPage() {
               <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
                 Fragment links are normal and are not reported as issues.
               </p>
+              <HostVariants hostVariants={siteAudit?.hostVariants} />
             </article>
           </section>
+
+          <SiteAuditToolbar
+            checkedAt={siteAudit?.checkedAt ? formatDateTime(siteAudit.checkedAt) : null}
+            refreshing={refreshingAudit}
+            disabled={!hasWebsiteUrl || crawlBusy}
+            onRefresh={handleRefreshAudit}
+          />
+          {siteAuditError && <p style={{ color: "var(--danger)", marginBottom: 12 }} role="alert">{siteAuditError}</p>}
 
           <div className="tabs content-view-tabs">
             <button type="button" className={isIssues ? "active" : ""} onClick={() => switchView("issues")}>
               <Icon name="alert" /> Technical Issues ({num(metrics.technicalIssues)})
             </button>
-            <button type="button" className={!isIssues ? "active" : ""} onClick={() => switchView("urls")}>
+            <button type="button" className={isUrls ? "active" : ""} onClick={() => switchView("urls")}>
               <Icon name="globe" /> URLs ({num(metrics.urlsDiscovered)})
+            </button>
+            <button type="button" className={isSitemap ? "active" : ""} onClick={() => switchView("sitemap")}>
+              <Icon name="link" /> Sitemap ({num(auditSummary?.sitemapUrlCount ?? 0)})
+            </button>
+            <button type="button" className={isRobots ? "active" : ""} onClick={() => switchView("robots")}>
+              <Icon name="check" /> Robots.txt ({num(auditSummary?.robotsBlockedCount ?? 0)} blocked)
+            </button>
+            <button type="button" className={isCanonicals ? "active" : ""} onClick={() => switchView("canonicals")}>
+              <Icon name="search" /> Canonicals ({num(canonicalTotal)})
+            </button>
+            <button type="button" className={isLinks ? "active" : ""} onClick={() => switchView("links")}>
+              <Icon name="link" /> Internal Links ({num(auditSummary?.orphanPages ?? 0)} orphans)
             </button>
           </div>
 
-          <div className="content-filters">
-            <div className="content-search">
-              <Icon name="search" />
-              <input
-                type="text"
-                placeholder={isIssues ? "Search URL or issue…" : "Search URL…"}
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-              />
+          {isSitemap && (
+            <div className="content-section-gap">
+              <SitemapPanel sitemap={sitemapAudit} onFilterState={setSitemapState} />
             </div>
-            {isIssues ? (
-              <>
-                <select className="select-inline" value={issueFilters.severity} onChange={(e) => setIssueFilter("severity", e.target.value)} aria-label="Severity">
-                  <option value="">All severities</option>
-                  {SEVERITIES.map((s) => <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)} ({severityCounts[s] || 0})</option>)}
-                </select>
-                <select className="select-inline" value={issueFilters.category} onChange={(e) => setIssueFilter("category", e.target.value)} aria-label="Category">
-                  <option value="">All categories</option>
-                  {(summary.categories || []).map((c) => <option key={c} value={c}>{c} ({categoryCounts[c] || 0})</option>)}
-                </select>
-                <select className="select-inline" value={issueFilters.code} onChange={(e) => setIssueFilter("code", e.target.value)} aria-label="Issue type">
-                  <option value="">All issue types</option>
-                  {issueTypes.filter((t) => issueCounts[t.code]).map((t) => (
-                    <option key={t.code} value={t.code}>{t.title} ({issueCounts[t.code]})</option>
+          )}
+          {isRobots && (
+            <div className="content-section-gap">
+              <RobotsPanel robots={robotsAudit} />
+            </div>
+          )}
+          {isCanonicals && (
+            <div className="content-section-gap">
+              <CanonicalSummary counts={canonicalCounts} total={canonicalTotal} active={canonicalFilters.state} onSelect={setCanonicalState} />
+            </div>
+          )}
+          {isLinks && (
+            <div className="content-section-gap">
+              <article className="panel">
+                <div className="tech-audit-head">
+                  <h2>Internal Links &amp; Orphan Pages</h2>
+                </div>
+                <section className="tech-audit-stats">
+                  {LINK_CHECKS.map((c) => (
+                    <div
+                      key={c.key}
+                      className={`tech-audit-stat clickable${linkFilters.kind === c.key ? " active" : ""}${linkCounts[c.key] ? " tone-warn" : ""}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setLinkKind(c.key)}
+                      onKeyDown={(e) => { if (e.key === "Enter") setLinkKind(c.key); }}
+                    >
+                      <span className="tech-audit-stat-label">{c.label}</span>
+                      <strong>{num(linkCounts[c.key] ?? 0)}</strong>
+                      <span className="muted tech-audit-stat-hint">{c.hint}</span>
+                    </div>
+                  ))}
+                </section>
+                <p className="muted tech-audit-note" style={{ fontSize: 12.5 }}>
+                  Orphan pages are sitemap URLs that respond but were not reached through internal links during the crawl.
+                  {linkSummary.crawlLimitReached && " The last crawl hit its URL limit, so some of these may be linked from uncrawled pages."}
+                </p>
+              </article>
+            </div>
+          )}
+
+          {!isRobots && (
+            <div className="content-filters">
+              <div className="content-search">
+                <Icon name="search" />
+                <input
+                  type="text"
+                  placeholder={isIssues ? "Search URL or issue…" : isCanonicals ? "Search page or canonical…" : "Search URL…"}
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                />
+              </div>
+              {isIssues ? (
+                <>
+                  <select className="select-inline" value={issueFilters.severity} onChange={(e) => setIssueFilter("severity", e.target.value)} aria-label="Severity">
+                    <option value="">All severities</option>
+                    {SEVERITIES.map((s) => <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)} ({severityCounts[s] || 0})</option>)}
+                  </select>
+                  <select className="select-inline" value={issueFilters.category} onChange={(e) => setIssueFilter("category", e.target.value)} aria-label="Category">
+                    <option value="">All categories</option>
+                    {(summary.categories || []).map((c) => <option key={c} value={c}>{c} ({categoryCounts[c] || 0})</option>)}
+                  </select>
+                  <select className="select-inline" value={issueFilters.code} onChange={(e) => setIssueFilter("code", e.target.value)} aria-label="Issue type">
+                    <option value="">All issue types</option>
+                    {issueTypes.filter((t) => issueCounts[t.code]).map((t) => (
+                      <option key={t.code} value={t.code}>{t.title} ({issueCounts[t.code]})</option>
+                    ))}
+                  </select>
+                </>
+              ) : isSitemap ? (
+                <select className="select-inline" value={sitemapFilters.state} onChange={(e) => setSitemapState(e.target.value)} aria-label="Sitemap URL state">
+                  <option value="">All reported sitemap URLs</option>
+                  {Object.entries(sitemapAudit?.stateLabels || {}).filter(([k]) => sitemapStateCounts[k]).map(([k, label]) => (
+                    <option key={k} value={k}>{label} ({sitemapStateCounts[k]})</option>
                   ))}
                 </select>
-              </>
-            ) : (
-              <>
-                <select className="select-inline" value={urlFilters.type} onChange={(e) => setUrlFilter("type", e.target.value)} aria-label="URL type">
-                  <option value="">All URL types</option>
-                  {Object.entries(URL_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              ) : isLinks ? (
+                <select className="select-inline" value={linkFilters.kind} onChange={(e) => setLinkKind(e.target.value)} aria-label="Internal link check">
+                  {LINK_CHECKS.map((c) => <option key={c.key} value={c.key}>{c.label} ({linkCounts[c.key] ?? 0})</option>)}
                 </select>
-                <select className="select-inline" value={urlFilters.statusClass} onChange={(e) => setUrlFilter("statusClass", e.target.value)} aria-label="Status code">
-                  <option value="">All status codes</option>
-                  {["2xx", "3xx", "4xx", "5xx"].map((k) => <option key={k} value={k}>{k} ({statusClasses[k] || 0})</option>)}
-                  <option value="none">No response ({statusClasses.none || 0})</option>
+              ) : isCanonicals ? (
+                <select className="select-inline" value={canonicalFilters.state} onChange={(e) => setCanonicalState(e.target.value)} aria-label="Canonical state">
+                  <option value="">All canonical states</option>
+                  {Object.entries(CANONICAL_LABELS).filter(([k]) => canonicalStateCounts[k] || canonicalCounts[k]).map(([k, label]) => (
+                    <option key={k} value={k}>{label} ({canonicalStateCounts[k] ?? canonicalCounts[k] ?? 0})</option>
+                  ))}
                 </select>
-                <select className="select-inline" value={urlFilters.crawlability} onChange={(e) => setUrlFilter("crawlability", e.target.value)} aria-label="Crawlability">
-                  <option value="">Any crawlability</option>
-                  {Object.entries(CRAWLABILITY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
-                <select className="select-inline" value={urlFilters.indexability} onChange={(e) => setUrlFilter("indexability", e.target.value)} aria-label="Indexability">
-                  <option value="">Any indexability</option>
-                  {Object.entries(INDEXABILITY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </select>
-                <select className="select-inline" value={urlFilters.presence} onChange={(e) => setUrlFilter("presence", e.target.value)} aria-label="Crawl">
-                  <option value="">In latest crawl</option>
-                  <option value="missing">Not in latest crawl</option>
-                  <option value="all">All stored URLs</option>
-                </select>
-                <select className="select-inline" value={urlFilters.sort} onChange={(e) => setUrlFilter("sort", e.target.value)} aria-label="Sort">
-                  {URL_SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-              </>
-            )}
-            {filtersActive && (
-              <button type="button" className="link-action" onClick={() => switchView(view)}>Clear filters</button>
-            )}
-          </div>
+              ) : (
+                <>
+                  <select className="select-inline" value={urlFilters.type} onChange={(e) => setUrlFilter("type", e.target.value)} aria-label="URL type">
+                    <option value="">All URL types</option>
+                    {Object.entries(URL_TYPE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                  <select className="select-inline" value={urlFilters.statusClass} onChange={(e) => setUrlFilter("statusClass", e.target.value)} aria-label="Status code">
+                    <option value="">All status codes</option>
+                    {["2xx", "3xx", "4xx", "5xx"].map((k) => <option key={k} value={k}>{k} ({statusClasses[k] || 0})</option>)}
+                    <option value="none">No response ({statusClasses.none || 0})</option>
+                  </select>
+                  <select className="select-inline" value={urlFilters.crawlability} onChange={(e) => setUrlFilter("crawlability", e.target.value)} aria-label="Crawlability">
+                    <option value="">Any crawlability</option>
+                    {Object.entries(CRAWLABILITY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                  <select className="select-inline" value={urlFilters.indexability} onChange={(e) => setUrlFilter("indexability", e.target.value)} aria-label="Indexability">
+                    <option value="">Any indexability</option>
+                    {Object.entries(INDEXABILITY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                  <select className="select-inline" value={urlFilters.presence} onChange={(e) => setUrlFilter("presence", e.target.value)} aria-label="Crawl">
+                    <option value="">In latest crawl</option>
+                    <option value="missing">Not in latest crawl</option>
+                    <option value="all">All stored URLs</option>
+                  </select>
+                  <select className="select-inline" value={urlFilters.sort} onChange={(e) => setUrlFilter("sort", e.target.value)} aria-label="Sort">
+                    {URL_SORTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </>
+              )}
+              {filtersActive && (
+                <button type="button" className="link-action" onClick={() => switchView(view)}>Clear filters</button>
+              )}
+            </div>
+          )}
 
-          {tableError && <p style={{ color: "var(--danger)", marginBottom: 8 }} role="alert">{tableError}</p>}
+          {tableError && !isRobots && <p style={{ color: "var(--danger)", marginBottom: 8 }} role="alert">{tableError}</p>}
 
-          <DataTable
-            key={view}
-            keyField="id"
-            columns={isIssues ? issueColumns : urlColumns}
-            data={rows.filter((r) => (isIssues ? "code" in r : "urlType" in r && !("code" in r)))}
-            itemLabel={isIssues ? "issues" : "URLs"}
-            hideViewToggle
-            onRowClick={(r) => openUrl(isIssues ? r.urlId : r.id)}
-            rowClassName={(r) => (isIssues || r.inLatestCrawl ? "" : "content-muted-row")}
-            emptyMessage={tableLoading ? "Loading…" : filtersActive ? "Nothing matches these filters." : isIssues ? "No technical issues detected." : "No URLs found."}
-            serverPagination={{
-              page,
-              pageSize,
-              total,
-              pageSizeOptions: PAGE_SIZE_OPTIONS,
-              onPageChange: setPage,
-              onPageSizeChange: (n) => { setPageSize(n); setPage(1); },
-            }}
-          />
+          {!isRobots && (
+            <DataTable
+              key={view}
+              keyField="id"
+              columns={columns}
+              data={rows}
+              itemLabel={itemLabel}
+              hideViewToggle
+              onRowClick={handleRowClick}
+              rowClassName={(r) => (isIssues || isSitemap || isCanonicals || isLinks || r.inLatestCrawl ? "" : "content-muted-row")}
+              emptyMessage={tableLoading ? "Loading…"
+                : filtersActive ? "Nothing matches these filters."
+                  : isIssues ? "No technical issues detected."
+                    : isSitemap ? "No sitemap URLs with problems were found."
+                      : isCanonicals ? "No crawled HTML pages yet."
+                        : isLinks ? "No pages found for this check."
+                          : "No URLs found."}
+              serverPagination={{
+                page,
+                pageSize,
+                total,
+                pageSizeOptions: PAGE_SIZE_OPTIONS,
+                onPageChange: setPage,
+                onPageSizeChange: (n) => { setPageSize(n); setPage(1); },
+              }}
+            />
+          )}
         </>
       )}
 

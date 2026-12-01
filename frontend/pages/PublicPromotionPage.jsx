@@ -5,6 +5,7 @@ import { publicAPI, imageUrl } from "../services/api";
 import { useDocumentHead } from "../hooks/useDocumentHead";
 import Icon from "../components/Icon";
 import PdfCarousel from "../components/PdfCarousel";
+import EmailBody from "../components/EmailBody";
 import brandLogo from "../assets/review-desk-whitebg.svg";
 import { formatDate, formatDateTime, formatRelativeTime } from "../utils/helpers";
 import { SlideContent, ExpandableText, SplitDescription } from "../components/RichCaption";
@@ -226,6 +227,39 @@ export default function PublicPromotionPage() {
           {promotion.subjectLine && (
             <div className="panel" style={{ padding: 16, marginBottom: 16 }}>
               <strong>Subject line:</strong> <span className="muted">{promotion.subjectLine}</span>
+            </div>
+          )}
+
+          {/* E-mail details (restored from the live build) */}
+          {(promotion.mainContent || promotion.senderName || promotion.senderEmail || promotion.previewText) && (
+            <div className="panel" style={{ padding: 16, marginBottom: 16 }}>
+              {(promotion.senderName || promotion.senderEmail) && (
+                <div style={{ marginBottom: 6 }}>
+                  <strong>From:</strong>{" "}
+                  <span className="muted">
+                    {promotion.senderName || ""}
+                    {promotion.senderEmail ? ` <${promotion.senderEmail}>` : ""}
+                  </span>
+                </div>
+              )}
+              {promotion.previewText && (
+                <div style={{ marginBottom: 6 }}>
+                  <strong>Preview text:</strong> <span className="muted">{promotion.previewText}</span>
+                </div>
+              )}
+              {promotion.scheduledTime && (
+                <div style={{ marginBottom: 6 }}>
+                  <strong>Send time:</strong> <span className="muted">{promotion.scheduledTime}</span>
+                </div>
+              )}
+              {promotion.mainContent && (
+                <div style={{ marginTop: 10 }}>
+                  <strong>Email body:</strong>
+                  <div style={{ marginTop: 6 }}>
+                    <EmailBody content={promotion.mainContent} />
+                  </div>
+                </div>
+              )}
             </div>
           )}
           <div className="linkedin-post-card-wrapper">

@@ -10,6 +10,7 @@ import Modal from "../components/Modal";
 import SharePromotionModal from "../components/SharePromotionModal";
 import Icon from "../components/Icon";
 import PdfCarousel from "../components/PdfCarousel";
+import EmailBody from "../components/EmailBody";
 import { RichCommentEditor, RichCommentContent } from "../components/RichCommentEditor";
 import { commentToPlainText } from "../utils/richComment";
 import brandLogo from "../assets/review-desk-whitebg.svg";
@@ -551,6 +552,12 @@ export default function PromotionDetailPage() {
   // Company identity for the LinkedIn-style preview
   const companyName = project?.name || campaign?.name || "Your Company";
   const companyLogoSrc = (project?.logo || project?.companyLogo) ? imageUrl(project.logo || project.companyLogo) : brandLogo;
+
+  // E-mail preview identity (same fallbacks as the live build)
+  const emailSender = promo.senderName?.trim() || companyName;
+  const emailAddress = promo.senderEmail?.trim() || `no-reply@${companyName.toLowerCase().replace(/[^a-z0-9]+/g, "")}.com`;
+  const emailSubject = promo.subjectLine?.trim() || promo.title;
+  const emailBody = promo.mainContent?.trim() || "";
 
   // Post timestamp for the social preview: prefer when the current creative was
   // uploaded (closest to "post" time), falling back to when the promotion was
@@ -1246,24 +1253,29 @@ export default function PromotionDetailPage() {
                 {emailType ? (
                   <div className="mail-header">
                     <h3 className="mail-subject">
-                      {promo.subjectLine || promo.title}
+                      {emailSubject}
                       <span className="mail-inbox-tag">Inbox <RxCross2 /></span>
                     </h3>
                     <div className="mail-meta-row">
                       <div className="mail-avatar" style={{ background: `url(${companyLogoSrc}) center/cover, #2d6cdf` }} />
                       <div className="mail-from">
                         <div className="mail-from-line">
-                          <strong>{companyName}</strong>
+                          <strong>{emailSender}</strong>
                           <MdVerified className="mail-verified" title="Verified sender" />
-                          <span className="muted">&lt;no-reply@{(companyName || "brand").toLowerCase().replace(/[^a-z0-9]+/g, "")}.com&gt;</span>
+                          <span className="muted">&lt;{emailAddress}&gt;</span>
                         </div>
                         <div className="muted mail-to-me">to me <FiChevronDown size={12} /></div>
                       </div>
                       <div className="mail-header-right">
                         <a className="mail-unsubscribe" href="#" onClick={(e) => e.preventDefault()}>Unsubscribe</a>
-                        <span className="mail-date muted" title={formatDateTime(postTimestampValue)}>{formatDate(postTimestampValue)}</span>
+                        <span className="mail-date muted" title={formatDateTime(promo.scheduledDate)}>
+                          {formatDate(promo.scheduledDate)}{promo.scheduledTime ? ` · ${promo.scheduledTime}` : ""}
+                        </span>
                       </div>
                     </div>
+                    {promo.previewText && (
+                      <div className="mail-preview-text muted" title="Preview text">{promo.previewText}</div>
+                    )}
                   </div>
                 ) : (
                   <div className="info-card-main">
@@ -1283,7 +1295,7 @@ export default function PromotionDetailPage() {
                   </div>
                 )}
 
-                {currentVersion && (
+                {currentVersion && !emailType && (
                   <div className="preview-caption">
                     {editingCaptionId === currentVersion.id ? (
                       <div style={{ width: "100%" }}>
@@ -1313,15 +1325,23 @@ export default function PromotionDetailPage() {
                   </div>
                 )}
 
-                <div className={emailType ? "mail-body" : undefined}>
-                  {previewHtml ? (
-                    <div className="preview">
-                      <iframe title="HTML Preview" style={{ width: "100%", height: "100%" }} sandbox="allow-scripts" srcDoc={previewHtml} />
-                    </div>
-                  ) : (
-                    <CreativePreview version={currentVersion} promoType={promo.type} isEmail={emailType} />
-                  )}
-                </div>
+                {emailType && emailBody && (
+                  <div className="mail-main-content">
+                    <EmailBody content={emailBody} />
+                  </div>
+                )}
+
+                {(!emailType || currentVersion || previewHtml || !emailBody) && (
+                  <div className={emailType ? "mail-body" : undefined}>
+                    {previewHtml ? (
+                      <div className="preview">
+                        <iframe title="HTML Preview" style={{ width: "100%", height: "100%" }} sandbox="allow-scripts" srcDoc={previewHtml} />
+                      </div>
+                    ) : (
+                      <CreativePreview version={currentVersion} promoType={promo.type} isEmail={emailType} />
+                    )}
+                  </div>
+                )}
 
                 {emailType && (
                   <div className="mail-actions">

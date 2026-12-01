@@ -306,10 +306,23 @@ export default function Modal({ type, context = {}, onClose }) {
           mainContent: fd.get("mainContent")?.trim() || "",
           subjectLine: emailPromo ? (fd.get("subjectLine")?.trim() || "") : "",
           contactList: emailPromo ? (fd.get("contactList")?.trim() || "") : "",
+          // E-mail-only fields (as on live); social promotions never send them.
+          ...(emailPromo
+            ? {
+                previewText: fd.get("previewText")?.trim() || "",
+                senderName: fd.get("senderName")?.trim() || "",
+                senderEmail: fd.get("senderEmail")?.trim() || "",
+                scheduledTime: fd.get("scheduledTime") || "",
+              }
+            : {}),
           captions: fd.getAll("captions").map((c) => c.trim()).filter(Boolean),
           campaignId: fd.get("campaignId") ? Number(fd.get("campaignId")) : null,
           linkedInPageUrn: fd.get("linkedInPageUrn")?.trim() || null,
         };
+        if (emailPromo) {
+          if (!data.subjectLine) { setError("Email Subject is required."); setSaving(false); return; }
+          if (!context.id && !data.mainContent) { setError("Email Body is required."); setSaving(false); return; }
+        }
         // Zip files with their per-platform captions, aligned by row order
         const rawFiles = fd.getAll("files");
         const rawCapsFacebook = fd.getAll("slideCaptionsFacebook");
@@ -662,6 +675,10 @@ export default function Modal({ type, context = {}, onClose }) {
           initialSubjectLine={promo?.subjectLine || ""}
           initialContactList={promo?.contactList || ""}
           initialMainContent={promo?.mainContent || ""}
+          initialPreviewText={promo?.previewText || ""}
+          initialSenderName={promo?.senderName || ""}
+          initialSenderEmail={promo?.senderEmail || ""}
+          initialScheduledTime={promo?.scheduledTime || ""}
           initialLinkedInPageUrn={promo?.linkedInPageUrn || ""}
         />
       );

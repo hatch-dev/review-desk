@@ -25,6 +25,11 @@ import SeoContentPage from "./pages/SeoContentPage";
 import SeoContentPageDetail from "./pages/SeoContentPageDetail";
 import SeoTechnicalPage from "./pages/SeoTechnicalPage";
 import SeoTechnicalUrlDetail from "./pages/SeoTechnicalUrlDetail";
+import SeoAnalyticsPage from "./pages/SeoAnalyticsPage";
+import SeoSearchConsolePage from "./pages/SeoSearchConsolePage";
+import SeoWebsiteAuthorityPage from "./pages/SeoWebsiteAuthorityPage";
+import SeoDocumentsPage from "./pages/SeoDocumentsPage";
+import SeoReportsPage from "./pages/SeoReportsPage";
 import TypesPage from "./pages/TypesPage";
 import AdminsPage from "./pages/AdminsPage";
 import ModalPage from "./pages/ModalPage";
@@ -176,6 +181,23 @@ function AppRoutes() {
       } />
       <Route path="/seo/clients/:clientId/projects/:projectId/technical/:urlId" element={
         <RequireAuth><RequireAdmin><Layout><SeoTechnicalUrlDetail /></Layout></RequireAdmin></RequireAuth>
+      } />
+      {/* Restored from the live build: Analytics, Search Console, Website
+          Authority, Documents and Reports (same wrappers as live). */}
+      <Route path="/seo/clients/:clientId/projects/:projectId/analytics" element={
+        <RequireAuth><RequireAdmin><Layout><SeoAnalyticsPage /></Layout></RequireAdmin></RequireAuth>
+      } />
+      <Route path="/seo/clients/:clientId/projects/:projectId/search-console" element={
+        <RequireAuth><RequireAdmin><Layout><SeoSearchConsolePage /></Layout></RequireAdmin></RequireAuth>
+      } />
+      <Route path="/seo/clients/:clientId/projects/:projectId/website-authority" element={
+        <RequireAuth><RequireAdmin><Layout><SeoWebsiteAuthorityPage /></Layout></RequireAdmin></RequireAuth>
+      } />
+      <Route path="/seo/clients/:clientId/projects/:projectId/documents" element={
+        <RequireAuth><RequireAdmin><Layout><SeoDocumentsPage /></Layout></RequireAdmin></RequireAuth>
+      } />
+      <Route path="/seo/clients/:clientId/projects/:projectId/reports" element={
+        <RequireAuth><RequireAdmin><Layout><SeoReportsPage /></Layout></RequireAdmin></RequireAuth>
       } />
       <Route path="/types" element={
         <RequireAuth><RequireAdmin><Layout><TypesPage /></Layout></RequireAdmin></RequireAuth>

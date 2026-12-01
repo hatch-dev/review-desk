@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useApp, seoProjectStatusConfig } from "../context/AppContext";
 import { useDocumentHead } from "../hooks/useDocumentHead";
 import Icon from "../components/Icon";
+import SeoProjectSectionNav from "../components/seo/SeoProjectSectionNav";
 import DataTable, { RowActionsMenu } from "../components/DataTable";
 import { FaArrowLeft } from "react-icons/fa6";
 import { seoClientsAPI } from "../services/api";
@@ -95,30 +96,8 @@ export default function SeoProjectDashboardPage() {
         </div>
       </section>
 
-      {/* ── SEO Project section nav ── */}
-      <div className="tabs seo-project-section-nav">
-        <button type="button" className={section === "overview" ? "active" : ""} onClick={() => navigate(basePath)}>
-          Overview
-        </button>
-        <button type="button" className={section === "tasks" ? "active" : ""} onClick={() => navigate(`${basePath}/tasks`)}>
-          <Icon name="file" /> Tasks
-        </button>
-        <button type="button" className={section === "todo" ? "active" : ""} onClick={() => navigate(`${basePath}/todo`)}>
-          <Icon name="check" /> To-Do
-        </button>
-        <button type="button" className={section === "keywords" ? "active" : ""} onClick={() => navigate(`${basePath}/keywords`)}>
-          <Icon name="target" /> Keywords
-        </button>
-        <button type="button" className={section === "backlinks" ? "active" : ""} onClick={() => navigate(`${basePath}/backlinks`)}>
-          <Icon name="link" /> Backlinks
-        </button>
-        <button type="button" onClick={() => navigate(`${basePath}/content`)}>
-          <Icon name="file" /> Content
-        </button>
-        <button type="button" onClick={() => navigate(`${basePath}/technical`)}>
-          <Icon name="activity" /> Technical SEO
-        </button>
-      </div>
+      {/* ── SEO Project section nav (all 12 sections, same as live) ── */}
+      <SeoProjectSectionNav basePath={basePath} />
 
       {section === "overview" && (
         <OverviewSection project={project} keywords={keywords} backlinks={backlinks} navigate={navigate} basePath={basePath} />

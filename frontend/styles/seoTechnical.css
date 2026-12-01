@@ -83,3 +83,30 @@
 .tech-chain-url {
   word-break: break-all;
 }
+
+/* ── Site audit: robots.txt, sitemap, canonicals, internal links (restored from the live build) ── */
+.tech-audit-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; font-size: 13px; }
+.tech-audit-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.tech-audit-head h2 { margin: 0; }
+.tech-audit-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-top: 12px; }
+.tech-audit-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); text-align: left; font: inherit; color: inherit; }
+.tech-audit-stat strong { font-size: 18px; }
+.tech-audit-stat.clickable { cursor: pointer; }
+.tech-audit-stat.clickable:hover,
+.tech-audit-stat.active { border-color: var(--accent); }
+.tech-audit-stat.tone-warn strong { color: #b45309; }
+.tech-audit-stat.tone-bad strong { color: var(--danger); }
+.tech-audit-stat-label { font-size: 12px; color: var(--muted); }
+.tech-audit-stat-hint { font-size: 11.5px; }
+.tech-audit-note { font-size: 12.5px; margin-top: 10px; }
+.tech-audit-table-wrap { overflow-x: auto; margin-top: 10px; }
+.tech-audit-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tech-audit-table th,
+.tech-audit-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.tech-audit-table th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+.tech-audit-url { word-break: break-all; max-width: 340px; }
+.tech-audit-details { margin-top: 12px; font-size: 13px; }
+.tech-audit-details summary { cursor: pointer; color: var(--muted); }
+.tech-robots-groups { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 10px; }
+.tech-robots-groups ul { margin: 4px 0 0; padding-left: 18px; }
+.tech-robots-content { max-height: 340px; overflow: auto; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); font-size: 12.5px; white-space: pre-wrap; word-break: break-word; margin: 10px 0 0; }

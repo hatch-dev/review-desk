@@ -2325,6 +2325,28 @@ table.data-table thead {
   overflow: visible;
 }
 
+/* E-mail preview text + body (restored from the live build) */
+.mail-preview-text {
+  margin: 0 20px 10px;
+  font-size: 12px;
+}
+
+.mail-main-content {
+  padding: 8px 20px 4px;
+}
+
+.mail-body-text {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.mail-body-html {
+  display: block;
+  width: 100%;
+}
+
 .mail-actions {
   display: flex;
   gap: 10px;

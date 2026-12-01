@@ -9,17 +9,10 @@ import { errorAlert, successAlert } from "../utils/alerts";
 import { formatDateTime, idFromParam } from "../utils/helpers";
 import { SeverityBadge } from "../components/SeoContentBadges";
 import {
-  UrlTypeBadge, IndexabilityBadge, StatusCodeBadge, CRAWLABILITY_LABELS,
+  UrlTypeBadge, IndexabilityBadge, StatusCodeBadge, CanonicalBadge, CRAWLABILITY_LABELS,
 } from "../components/SeoTechnicalBadges";
 import "../styles/seoContent.css";
 import "../styles/seoTechnical.css";
-
-const CANONICAL_LABELS = {
-  missing: "Missing",
-  self: "Self-referencing",
-  other: "Points to another URL",
-  invalid: "Invalid URL",
-};
 
 function List({ items, empty = "None" }) {
   if (!items || !items.length) return <span className="muted">{empty}</span>;
@@ -167,14 +160,19 @@ export default function SeoTechnicalUrlDetail() {
             <dt>noindex</dt><dd>{isPage ? (detail.noindex ? "Yes" : "No") : "—"}</dd>
             <dt>nofollow</dt><dd>{isPage ? (detail.nofollow ? "Yes" : "No") : "—"}</dd>
             <dt>Canonical</dt>
-            <dd>
-              {isPage ? (
-                <>
-                  <div>{CANONICAL_LABELS[detail.canonicalStatus] || "—"}</div>
-                  <List items={detail.canonicalUrls} empty="" />
-                </>
-              ) : "—"}
-            </dd>
+            <dd>{isPage ? <CanonicalBadge state={detail.canonicalStatus} /> : "—"}</dd>
+            {isPage && (
+              <>
+                <dt>Canonical target</dt>
+                <dd>{detail.canonicalTarget || <span className="muted">—</span>}</dd>
+                <dt>Declared value(s)</dt>
+                <dd><List items={detail.canonicalUrls} empty="No canonical tag found" /></dd>
+                <dt>Raw href value(s)</dt>
+                <dd><List items={detail.canonicalRaw} empty="—" /></dd>
+                <dt>Target state</dt>
+                <dd>{detail.canonicalTargetState || <span className="muted">—</span>}</dd>
+              </>
+            )}
           </dl>
           <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
             Based on this crawl only; it does not confirm Google's index status.

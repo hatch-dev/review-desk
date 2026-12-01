@@ -171,6 +171,23 @@ button.seo-project-count:hover {
   gap: 6px;
 }
 
+/* 12 sections don't fit on one line (they overflowed past the page edge even
+   at 1280px, also on the live build). Wrap onto extra rows instead, and keep
+   each label on one line ("Technical SEO", not "Technical / SEO"). */
+.seo-project-section-nav {
+  flex-wrap: wrap;
+}
+
+.seo-project-section-nav button {
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .seo-project-section-nav button {
+    padding: 8px 10px;
+  }
+}
+
 /* ══════════════════════════════════════════════════════════════════
    Backlinks (SEO Project → Backlinks) — Phase 1, UI only
    ══════════════════════════════════════════════════════════════════ */

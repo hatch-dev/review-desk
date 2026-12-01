@@ -78,6 +78,11 @@ export async function request(method, path, body, isFormData = false) {
     payload.message || payload.error || `Request failed (${response.status})`
   );
   if (payload.error) err.code = payload.error;
+  // Same as the live build: expose the machine-readable code, HTTP status and
+  // full payload so pages (Search Console, Website Authority) can branch on them.
+  if (payload.code) err.apiCode = payload.code;
+  err.status = response.status;
+  err.payload = payload;
   throw err;
 }
   return response.json();

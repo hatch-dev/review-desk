@@ -1,0 +1,70 @@
+/* SEO Analytics page — rules restored from the live build (Oct 27). */
+
+.tech-audit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tech-audit-head h2 {
+  margin: 0;
+}
+
+.seo-analytics-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.seo-analytics-page > * {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+.seo-analytics-page .content-summary-grid {
+  align-items: stretch;
+}
+.seo-analytics-page .stat-card {
+  min-height: 104px;
+  justify-content: space-between;
+}
+.seo-analytics-page .stat-label {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.seo-analytics-page .stat-value {
+  overflow-wrap: anywhere;
+}
+.seo-analytics-page .tech-breakdown-grid {
+  align-items: stretch;
+}
+.seo-analytics-page .tech-breakdown-grid > .panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.seo-analytics-page .tech-breakdown-grid .content-kv {
+  flex: 1;
+}
+.seo-analytics-page article.panel {
+  overflow: hidden;
+}
+.seo-analytics-page .content-filters,
+.seo-analytics-page .content-filters .select-inline {
+  max-width: 100%;
+}
+.seo-analytics-page .content-filters > span {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .seo-analytics-page .content-summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .seo-analytics-page .content-summary-grid,
+  .seo-analytics-page .tech-breakdown-grid {
+    grid-template-columns: 1fr;
+  }
+}

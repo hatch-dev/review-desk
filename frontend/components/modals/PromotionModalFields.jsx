@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { statusConfig } from "../../context/AppContext";
-import { assignedClientNames } from "../../utils/helpers";
+import { assignedClientNames, looksLikeHtml } from "../../utils/helpers";
 import SlideFileUploadFields from "./SlideFileUploadFields";
 import { linkedinAPI } from "../../api/linkedinApi";
 
@@ -20,8 +20,14 @@ function checkIsEmailType(typeId, promotionTypes) {
 
 // ─── Reusable HTML/Text Editor ────────────────────────────────────────────────
 function HtmlEditor({ name, label, placeholder, initialValue = "", minHeight = "100px" }) {
-  const [mode, setMode] = useState("text");
+  const [mode, setMode] = useState(() => (looksLikeHtml(initialValue) ? "html" : "text"));
   const [value, setValue] = useState(initialValue);
+  // Switching HTML -> Text converts the markup to plain text once (as on live).
+  const switchToText = () => {
+    if (mode === "text") return;
+    setValue(stripHtml(value));
+    setMode("text");
+  };
 
   return (
     <div style={{ gridColumn: "1 / -1", marginBottom: 4 }}>
@@ -30,7 +36,7 @@ function HtmlEditor({ name, label, placeholder, initialValue = "", minHeight = "
         <div style={{ display: "flex", border: "1px solid #d1d5db", borderRadius: 6, overflow: "hidden" }}>
           <button
             type="button"
-            onClick={() => setMode("text")}
+            onClick={switchToText}
             style={{
               padding: "3px 12px", fontSize: 12, cursor: "pointer", border: "none",
               background: mode === "text" ? "#2d6cdf" : "#f9fafb",
@@ -62,9 +68,9 @@ function HtmlEditor({ name, label, placeholder, initialValue = "", minHeight = "
       {mode === "text" ? (
         <textarea
           placeholder={placeholder}
-          value={stripHtml(value)}
+          value={value}
           onChange={(e) => setValue(e.target.value)}
-          style={{ width: "100%", minHeight, resize: "vertical", fontFamily: "inherit", boxSizing: "border-box" }}
+          style={{ width: "100%", minHeight, resize: "vertical", fontFamily: "inherit", boxSizing: "border-box", whiteSpace: "pre-wrap" }}
         />
       ) : (
         <div style={{ border: "1px solid #d1d5db", borderRadius: 6, overflow: "hidden" }}>
@@ -214,31 +220,20 @@ function LinkedInPageSelect({ clientId, initialValue = "" }) {
 }
 
 // ─── Main Toggle ──────────────────────────────────────────────────────────────
+// Field order, labels and e-mail-only fields match the live build.
 function PromotionTypeToggle({
-  initialType,
+  typeId,
+  setTypeId,
+  emailType,
   promotionTypes,
-  initialCaptions,
   initialSubjectLine,
   initialContactList,
   initialMainContent,
+  initialPreviewText,
+  initialSenderName,
+  initialSenderEmail,
+  initialScheduledTime,
 }) {
-  // Default to first NON-email (social) type on load
-  const getDefaultType = () => {
-    if (initialType) return String(initialType);
-    const firstSocial = promotionTypes.find((t) => !checkIsEmailType(String(t.id), promotionTypes));
-    return firstSocial?.id !== undefined
-      ? String(firstSocial.id)
-      : promotionTypes[0]?.id !== undefined
-      ? String(promotionTypes[0].id)
-      : "";
-  };
-
-  const [typeId, setTypeId] = useState(getDefaultType);
-  const emailType = checkIsEmailType(typeId, promotionTypes);
-
-  const emailDisplay = emailType ? "flex" : "none";
-  const socialDisplay = emailType ? "none" : "block";
-
   return (
     <>
       {/* Title / Campaign Name */}
@@ -259,9 +254,16 @@ function PromotionTypeToggle({
 
       {/* Scheduled Date */}
       <label className="field">
-        <span>Scheduled Date</span>
+        <span>{emailType ? "Schedule Date" : "Scheduled Date"}</span>
         <input name="scheduledDate" type="date" required />
       </label>
+
+      {emailType && (
+        <label className="field">
+          <span>Schedule Time</span>
+          <input name="scheduledTime" type="time" defaultValue={initialScheduledTime || ""} />
+        </label>
+      )}
 
       {/* Status */}
       <label className="field">
@@ -273,15 +275,41 @@ function PromotionTypeToggle({
         </select>
       </label>
 
-      <label className="field" style={{ display: emailDisplay }}>
-        <span>Subject Line</span>
-        <input name="subjectLine" defaultValue={initialSubjectLine || ""} />
-      </label>
-
-      <label className="field" style={{ display: emailDisplay }}>
-        <span>Contact List</span>
-        <input name="contactList" placeholder="Newsletter subscribers, CRM list..." defaultValue={initialContactList || ""} />
-      </label>
+      {/* E-mail-only fields */}
+      {emailType && (
+        <>
+          <label className="field">
+            <span>Email Subject</span>
+            <input
+              name="subjectLine"
+              required
+              defaultValue={initialSubjectLine || ""}
+              placeholder="Subject shown in the recipient's inbox"
+            />
+          </label>
+          <label className="field">
+            <span>Recipient / Contact List</span>
+            <input name="contactList" placeholder="Newsletter subscribers, CRM list..." defaultValue={initialContactList || ""} />
+          </label>
+          <label className="field">
+            <span>Sender Name</span>
+            <input name="senderName" placeholder="e.g. Hatch2Web Team" defaultValue={initialSenderName || ""} />
+          </label>
+          <label className="field">
+            <span>Sender Email</span>
+            <input name="senderEmail" type="email" placeholder="no-reply@yourcompany.com" defaultValue={initialSenderEmail || ""} />
+          </label>
+          <label className="field" style={{ gridColumn: "1 / -1" }}>
+            <span>Preview Text</span>
+            <input
+              name="previewText"
+              maxLength={200}
+              placeholder="Short summary shown next to the subject in the inbox"
+              defaultValue={initialPreviewText || ""}
+            />
+          </label>
+        </>
+      )}
 
       {/* Description — always visible */}
       <label className="field" style={{ gridColumn: "1 / -1" }}>
@@ -292,24 +320,15 @@ function PromotionTypeToggle({
         </small>
       </label>
 
-      {/* Social-only fields */}
-      {/* <div style={{ display: socialDisplay, gridColumn: "1 / -1" }}>
-        <CaptionEditor
-          index={0}
-          label="Caption 1 — main content"
-          placeholder="Main caption content..."
-          initialValue={initialCaptions?.[0] || ""}
+      {emailType && (
+        <HtmlEditor
+          name="mainContent"
+          label="Email Body"
+          placeholder="Write the main email content..."
+          initialValue={initialMainContent || ""}
+          minHeight="160px"
         />
-      </div>
-
-      <div style={{ display: socialDisplay, gridColumn: "1 / -1" }}>
-        <CaptionEditor
-          index={1}
-          label="Caption 2 — Additional ( Optional )"
-          placeholder="#Hashtags #Keywords..."
-          initialValue={initialCaptions?.[1] || ""}
-        />
-      </div> */}
+      )}
     </>
   );
 }
@@ -326,19 +345,41 @@ export default function PromotionModalFields({
   initialSubjectLine,  
   initialContactList,  
   initialMainContent,  
+  initialPreviewText,
+  initialSenderName,
+  initialSenderEmail,
+  initialScheduledTime,
   initialLinkedInPageUrn = "",
 }) {
   const clientId = project?.clientId || project?.clientIds?.[0] || null;
 
+  // Default to first NON-email (social) type on load
+  const getDefaultType = () => {
+    if (promoType) return String(promoType);
+    const firstSocial = promotionTypes.find((t) => !checkIsEmailType(String(t.id), promotionTypes));
+    return firstSocial?.id !== undefined
+      ? String(firstSocial.id)
+      : promotionTypes[0]?.id !== undefined
+      ? String(promotionTypes[0].id)
+      : "";
+  };
+  const [typeId, setTypeId] = useState(getDefaultType);
+  const emailType = checkIsEmailType(typeId, promotionTypes);
+
   return (
     <div className="form-grid">
       <PromotionTypeToggle
-        initialType={promoType}
+        typeId={typeId}
+        setTypeId={setTypeId}
+        emailType={emailType}
         promotionTypes={promotionTypes}
-        initialCaptions={initialCaptions}
         initialSubjectLine={initialSubjectLine}
         initialContactList={initialContactList}
         initialMainContent={initialMainContent}
+        initialPreviewText={initialPreviewText}
+        initialSenderName={initialSenderName}
+        initialSenderEmail={initialSenderEmail}
+        initialScheduledTime={initialScheduledTime}
       />
 
       <label className="field">
@@ -362,13 +403,21 @@ export default function PromotionModalFields({
         </div>
       </div>
       <div className="wide" style={{ gridColumn: "1 / -1" }}>
-        <SlideFileUploadFields required={false} isSocial={false} />
+        {emailType ? (
+          <SlideFileUploadFields key="email-creative" required={false} isSocial={false} hideCaptions fieldLabel="Email Creative" />
+        ) : (
+          <SlideFileUploadFields key="social-creative" required={false} isSocial={false} />
+        )}
       </div>
       <label className="field wide" style={{ gridColumn: "1 / -1" }}>
         <span>Publishing Notes</span>
         <textarea
           name="notes"
-          placeholder="Where should this be posted? e.g. Facebook & Instagram only, skip LinkedIn — only applies if you attach a file above. Leave blank if you're not uploading a creative yet."
+          placeholder={
+            emailType
+              ? "Internal notes about this email creative (optional) — only saved if you attach a creative above."
+              : "Where should this be posted? e.g. Facebook & Instagram only, skip LinkedIn — only applies if you attach a file above. Leave blank if you're not uploading a creative yet."
+          }
         />
       </label>
     </div>
