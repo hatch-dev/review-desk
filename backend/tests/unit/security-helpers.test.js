@@ -49,15 +49,27 @@ describe("SEO document upload validation", () => {
   const { validateDocumentFile, decodeMultipartFileName, DOCUMENT_MAX_BYTES } = require("../../lib/seoDocumentFiles");
   const pdf = (size) => Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(Math.max(0, size - 9), 0x20)]);
 
-  test("exactly the size limit is accepted (boundary)", () => {
-    const buffer = pdf(DOCUMENT_MAX_BYTES);
+  const MB = 1024 * 1024;
+
+  test("configured limit is 50 MB (52,428,800 bytes) — matches the live site", () => {
+    assert.equal(DOCUMENT_MAX_BYTES, 50 * MB);
+    assert.equal(DOCUMENT_MAX_BYTES, 52428800);
+  });
+
+  test("20 MB (the old limit) is accepted", () => {
+    const buffer = pdf(20 * MB);
+    assert.doesNotThrow(() => validateDocumentFile({ originalname: "twenty.pdf", buffer, size: buffer.length }));
+  });
+
+  test("exactly 50 MB is accepted (boundary)", () => {
+    const buffer = pdf(50 * MB);
     assert.doesNotThrow(() => validateDocumentFile({ originalname: "limit.pdf", buffer, size: buffer.length }));
   });
 
-  test("one byte over the limit → 413 FILE_TOO_LARGE", () => {
-    const buffer = pdf(DOCUMENT_MAX_BYTES + 1);
+  test("50 MB + 1 byte → 413 FILE_TOO_LARGE with a 50 MB message", () => {
+    const buffer = pdf(50 * MB + 1);
     assert.throws(() => validateDocumentFile({ originalname: "big.pdf", buffer, size: buffer.length }),
-      (e) => e.status === 413 && e.code === "FILE_TOO_LARGE");
+      (e) => e.status === 413 && e.code === "FILE_TOO_LARGE" && /50 MB/.test(e.message));
   });
 
   test("rejects unsupported types and empty files", () => {

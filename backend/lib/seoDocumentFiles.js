@@ -1,10 +1,15 @@
 // Server-side rules for SEO Documents uploads. Mirrors the Documents UI
 // (src/pages/seo/SeoDocumentPage.jsx): PDF, DOCX, DOC, XLSX, XLS, CSV, up to
-// 20 MB, and the same document types. The browser's checks are a convenience
+// 50 MB, and the same document types. The browser's checks are a convenience
 // only — everything is re-validated here, and the stored MIME type always
 // comes from this table, never from the client.
+//
+// 50 MB matches the live site (raised from 20 MB). This is the single source
+// of truth: the multer limit (seoDocumentRoutes.js) and every error message
+// derive from it. Any reverse proxy in front of the API (cPanel/Apache/nginx)
+// must also allow request bodies of at least ~51 MB.
 
-const DOCUMENT_MAX_MB = 20;
+const DOCUMENT_MAX_MB = 50;
 const DOCUMENT_MAX_BYTES = DOCUMENT_MAX_MB * 1024 * 1024;
 
 const DOCUMENT_TYPES = [

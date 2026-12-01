@@ -317,16 +317,22 @@ async function del(id, project = A, user = 1) {
     assert.strictEqual(objects.size, before, "nothing stored for rejected files");
   });
 
-  await test("oversized file (> 20 MB) → 413 FILE_TOO_LARGE, nothing stored", async () => {
+  await test("size limit is 50 MB: 20 MB and exactly 50 MB accepted, 50 MB + 1 byte → 413 FILE_TOO_LARGE, nothing stored", async () => {
+    const MB = 1024 * 1024;
+    const pdfOfSize = (bytes) => Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(bytes - 9, 0x20)]); // header is 9 bytes
+
+    const twenty = await uploadDoc({ fileName: "twenty.pdf", buffer: pdfOfSize(20 * MB) });
+    assert.strictEqual(twenty.status, 201, "20 MB (the old limit) is accepted");
+
+    const exact = await uploadDoc({ fileName: "limit.pdf", buffer: pdfOfSize(50 * MB) });
+    assert.strictEqual(exact.status, 201, "exactly 50 MB is accepted");
+
     const before = objects.size;
-    const big = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(20 * 1024 * 1024 + 10, 0x20)]);
-    const r = await uploadDoc({ fileName: "huge.pdf", buffer: big });
-    assert.strictEqual(r.status, 413);
-    assert.strictEqual(r.body.code, "FILE_TOO_LARGE");
-    assert.strictEqual(objects.size, before);
-    const exact = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(20 * 1024 * 1024 - 9, 0x20)]);
-    const ok = await uploadDoc({ fileName: "limit.pdf", buffer: exact });
-    assert.strictEqual(ok.status, 201, "exactly 20 MB is allowed");
+    const over = await uploadDoc({ fileName: "huge.pdf", buffer: pdfOfSize(50 * MB + 1) });
+    assert.strictEqual(over.status, 413, "50 MB + 1 byte is rejected");
+    assert.strictEqual(over.body.code, "FILE_TOO_LARGE");
+    assert.match(over.body.error, /50 MB/);
+    assert.strictEqual(objects.size, before, "nothing stored for the rejected file");
   });
 
   await test("Excel 'CSV (Comma delimited)' in Windows-1252 and UTF-8-with-BOM CSVs are accepted", async () => {

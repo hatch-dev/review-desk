@@ -1,6 +1,7 @@
 const prisma = require("../db/prisma");
 const { sendEmail } = require("./mailer");
 const { getIO } = require("../socket");
+const { commentToEmailHtml, commentToPlainText } = require("./commentFormat");
 const APP_URL = (process.env.CLIENT_URL || "http://localhost:5173").replace(/\/$/, "");
 // NOTE: this must be a PNG/JPG, not an SVG 
 const LOGO_URL = "https://review-desk.s3.us-east-1.amazonaws.com/logos/review-desk-whitebg.png";
@@ -40,10 +41,13 @@ function buildDetailsHtml(details = []) {
             </table>`;
 }
 
-// Renders the "Comment" callout — ONLY when there's an actual comment
+// Renders the "Comment" callout — ONLY when there's an actual comment.
+// Rich-text comments are re-rendered through a strict allow-list (bold,
+// italic, lists, safe links …) instead of being escaped into literal tags;
+// legacy plain-text comments are escaped exactly as before.
 function buildCommentHtml(commentBody) {
   if (!commentBody) return "";
-  const commentHtml = escapeHtml(commentBody).replace(/\n/g, "<br/>");
+  const commentHtml = commentToEmailHtml(commentBody);
   return `
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0 0;">
                 <tr>
@@ -182,7 +186,7 @@ async function notify({ recipients, type, title, message, commentBody = "", deta
           to: r.email,
           subject: title,
           html: buildEmailHtml({ message, url, commentBody, details }),
-          text: commentBody ? `${message}\n\n"${commentBody}"\n\n${url}` : `${message}\n\n${url}`,
+          text: commentBody ? `${message}\n\n"${commentToPlainText(commentBody)}"\n\n${url}` : `${message}\n\n${url}`,
         })
       )
     );
@@ -209,4 +213,4 @@ async function getAssignedAdminAndSuperAdmins(projectId) {
   return { project, recipients };
 }
 
-module.exports = { notify, getAssignedAdminAndSuperAdmins };
+module.exports = { notify, getAssignedAdminAndSuperAdmins, buildEmailHtml };
