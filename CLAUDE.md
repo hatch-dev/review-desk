@@ -3,6 +3,8 @@
 Promotion review/approval platform. Live: https://cloud.hatch2web.com/review-desk
 
 - `frontend/` — React 19 + Vite 8, served under the `/review-desk/` base path (`vite.config.mjs` + `<BrowserRouter basename="/review-desk">`).
+  - **Reconstructed source:** the original source was lost. The current code was rebuilt and checked against the Oct 27 live build (same routes, API calls, texts and styles). It has been the live frontend since 2026-12-01.
+  - **Backup:** the Oct 27 build is kept on the server in `/root/review-desk-deploy-backups/20261201-061250Z-frontend/`.
 - `backend/` — Express + Prisma (PostgreSQL) + socket.io (`/review-desk/socket.io`). API routes are mounted at `/api/...`.
 
 ## Local development
@@ -13,7 +15,9 @@ cd frontend && npm run dev    # http://localhost:5173/review-desk/
 ```
 
 - `frontend/.env.development` → local backend; `frontend/.env.production` → live URLs (used by `npm run build` and CI).
-- DB schema changes: add a Prisma migration; apply with `npx prisma migrate deploy`. Never edit an applied migration (checksum).
+- DB schema changes: add a Prisma migration; apply with `npx prisma migrate deploy`. Never edit an applied migration without approval (DEF-007: two applied migrations still block fresh databases).
+- `npm run db:reset` wipes and re-seeds the **local development** DB (localhost only, refuses NODE_ENV=production, asks you to type the DB name). Tests use `npm run test:db:setup` (separate `review_desk_test` DB).
+- SEO Documents upload limit: 50 MB (`lib/seoDocumentFiles.js` → `DOCUMENT_MAX_MB`, matches live).
 - Background token-refresh / scheduled-post jobs are commented out in `backend/server.js` for local dev — re-enable before deploying.
 
 ## Testing

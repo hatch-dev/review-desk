@@ -26,7 +26,7 @@ npm test
 npm run test:seo
 
 # Backend — API tests (isolated server)
-npm run test:db:setup        # create/reset review_desk_test + seed demo accounts
+npm run test:db:setup        # create/reset the TEST database review_desk_test + seed demo accounts
 npm run test:server          # leave running in another terminal
 npm run test:api
 
@@ -38,6 +38,10 @@ npm test
 npm run test:e2e             # projects: desktop 1280×800, tablet 768×1024, mobile 375×812
 npm run test:e2e:report      # open the HTML report (traces + screenshots on failure)
 ```
+
+Two setup gotchas on Windows:
+- **Drive letter:** run the frontend tests from an **uppercase** `C:\…` path. With a lowercase `c:\` working directory, every Vitest file fails with "failed to find the current suite".
+- **Test API:** start `npm run test:server` from `backend/`. It reads `backend/.env` from the folder it starts in, so the copy Playwright launches from `frontend/` can't find the database setting.
 
 Playwright output goes to `frontend/e2e-results/`, which is git-ignored:
 - HTML report, JSON results and per-test traces on failure;
@@ -56,14 +60,21 @@ CI (`.github/workflows/ci.yml`) runs the backend unit and SEO suites, the fronte
 | Frontend unit | `frontend/tests/unit` | Rich-comment sanitizer (XSS), helpers, API-client errors, DataTable (grid/list, ⋮ menu), ClampedText, RichCommentEditor |
 | E2E | `frontend/e2e` | Login/logout, UI permissions, every sidebar module, project create/delete, rich comments, share link lifecycle, browser monitoring |
 | Responsive | `frontend/e2e/responsive.spec.mjs` | 11 screens + navigation drawer + modals + grid ⋮ placement at 375 / 768 / 1280 |
+| Restored live features | `frontend/e2e/restored-features.spec.mjs`, `email-promotion-display.spec.mjs` | The SEO pages restored from the live build (Analytics, Search Console, Website Authority, Documents, Reports, Technical SEO) at 375 / 768 / 1280, the 12-tab SEO menu, and the e-mail promotion form and display. The display spec runs with tracing off, because the trace recorder can't inject into the sandboxed e-mail frame. |
 
 Tests marked `REGRESSION` lock in bugs fixed during this QA cycle. The security regression tests were confirmed to **fail on the original code**.
 
 ## Known issues (open, see the Defect Log)
 
-- **Migrations can't build a fresh database.** `20260720120000_add_campaign_share_fields` and `20260723050034_fix_user_notifications_followup` re-add columns and enum values that earlier migrations already created. This is why `setupTestDb.js` builds the test DB from `schema.prisma` with `prisma db push`. The recommended fix (idempotent SQL) needs approval, because these migrations are already applied in production.
-- **Backend `npm audit`:** 12 vulnerable dependencies. 9 are fixable with `npm audit fix`; `xlsx` has no fix.
-- **Admin write scope on versions:** admin version upload, edit and delete routes aren't limited to the admin's own clients.
-- **Rich comments in e-mails:** they show as literal HTML tags in notification e-mails.
+- **Fresh database from migrations (DEF-007, pending approval):**
+  - **Still failing:** `20260720120000_add_campaign_share_fields` and `20260723050034_fix_user_notifications_followup` repeat changes an earlier migration already made, so `prisma migrate deploy` fails on an empty database.
+  - **Proposed fix, verified on throwaway copies but not applied:** `IF NOT EXISTS` on those statements. All 80 migrations then apply and match `schema.prisma`, and existing databases see no change. These migrations are already applied in shared environments, so this needs approval.
+  - **Already added:** forward migration `20261130000000_add_prototype_share_columns`, for prototype columns no migration created.
+  - **Workaround:** this is why `setupTestDb.js` and `db:reset` build from `schema.prisma`.
+- **Backend `npm audit` (DEF-016):** 12 → 4 (critical 0, high 1, moderate 3). This came from non-breaking patch updates plus removing the unused `xlsx` package, which a whole-project search showed was never loaded. What remains needs a major upgrade or approval:
+  - `nodemailer` 10: deliberately **not** upgraded; the project stays on 9.1.1. Compatibility, exposure and the upgrade plan are in [`assessments/nodemailer-v10.md`](assessments/nodemailer-v10.md). pm2 runs the live backend on Node 25.9.0 (checked 2026-11-30), which meets v10's Node 20+ requirement;
+  - `uuid` 14 (the app uses only `v4()`, which isn't affected);
+  - `nodemon` and `minimatch` (development only).
+- **Admin write scope on versions (DEF-014):** pending until the client confirms the requirements. Deliberately not changed.
 - **Not automated:** S3 uploads, e-mail delivery, social publishing, live SEO APIs and real iOS devices (all external dependencies). These are listed as **Blocked** in the workbook.
 - **No linter or type checker** is configured in the repository.

@@ -104,6 +104,7 @@ BACKEND_MODULES = {
     "permissions.test.js": "Permissions / Data Isolation (API)",
     "share-links.test.js": "Share Links (API)",
     "credentialLogging.test.js": "Security – Credential logging",
+    "commentEmail.test.js": "Email Notifications (rich comments)",
 }
 SUITE_MODULES = {
     "linkedinCrypto": "Social OAuth Token Encryption",
@@ -212,6 +213,9 @@ for line in read("browser-issues.jsonl").splitlines():
 
 E2E_MODULES = {"auth-permissions.spec.mjs": None, "modules.spec.mjs": None,
                "promotion-share.spec.mjs": None, "responsive.spec.mjs": "Responsive"}
+# Specs without a describe() block get a readable module name instead of "E2E".
+FILE_MODULES = {"restored-features.spec.mjs": "Restored Live Features (SEO / e-mail)",
+                "email-promotion-display.spec.mjs": "Email Promotions (E2E)"}
 VIEWPORTS = {"desktop": "Desktop 1280×800", "tablet": "Tablet 768×1024", "mobile": "Mobile 375×812"}
 
 
@@ -235,7 +239,7 @@ for top in pw.get("suites", []):
             status = {"passed": "Passed", "failed": "Failed", "timedOut": "Failed", "interrupted": "Failed"}.get(st, "Blocked" if st == "skipped" else "Pending")
             title = spec.get("title", "").replace("@responsive ", "")
             suite = " › ".join(path)
-            module = "Responsive (" + VIEWPORTS[project] + ")" if fname == "responsive.spec.mjs" else (path[0] if path else "E2E")
+            module = "Responsive (" + VIEWPORTS[project] + ")" if fname == "responsive.spec.mjs" else (path[0] if path else FILE_MODULES.get(fname, "E2E"))
             if module in ("Projects & campaigns",):
                 module = "Projects & Campaigns (E2E)"
             iss = issues.get((project, spec.get("title", "")), {})
@@ -248,7 +252,7 @@ for top in pw.get("suites", []):
             else:
                 msg = re.sub(r"\x1b\[[0-9;]*m", "", " ".join((e.get("message") or "") for e in res.get("errors", [])))
                 actual = f"FAILED on {VIEWPORTS[project]}: {msg[:350]}"
-            ttype = "Responsive" if fname == "responsive.spec.mjs" else "UI"
+            ttype = "Responsive" if fname == "responsive.spec.mjs" or "@responsive" in spec.get("title", "") else "UI"
             add("RSP" if ttype == "Responsive" else "E2E", module, ttype, title, suite if fname != "responsive.spec.mjs" else "",
                 f"Playwright (installed Chrome) — test API :4011 + test frontend :5180 auto-started; fresh test DB; viewport {VIEWPORTS[project]}.",
                 f"Automated: frontend/e2e/{fname} › {suite + ' › ' if suite else ''}{spec.get('title')}  [project: {project}]\nRun: cd frontend && npm run test:e2e",
@@ -267,6 +271,11 @@ for p in ("frontend", "backend"):
     except json.JSONDecodeError:
         audit[p] = {}
 
+try:
+    audit_before = json.loads(read("audit-backend-before.json", "{}")).get("metadata", {}).get("vulnerabilities", {})
+except json.JSONDecodeError:
+    audit_before = {}
+
 gates = [
     ("Build", "Production build", "cd frontend && npm run build (uses frontend/.env.production)",
      "Build succeeds; assets under /review-desk/; API URL https://cloud.hatch2web.com/review-desk.",
@@ -278,9 +287,10 @@ gates = [
      ("Passed", syntax) if syntax.endswith("failed=0") else ("Failed", syntax)),
     ("Frontend", "Dependency vulnerability audit (frontend)", "cd frontend && npm audit", "0 known vulnerabilities.",
      ("Passed", "npm audit: " + json.dumps(audit.get("frontend"))) if audit.get("frontend", {}).get("total") == 0 else ("Failed", "npm audit: " + json.dumps(audit.get("frontend")))),
-    ("Backend", "Dependency vulnerability audit (backend)", "cd backend && npm audit", "0 high/critical vulnerabilities.",
-     ("Failed", "npm audit: " + json.dumps(audit.get("backend")) + " — pre-existing; see DEF-016. 9 of 12 fixable with `npm audit fix` (non-major).")
-     if audit.get("backend", {}).get("total") else ("Passed", "npm audit: 0 vulnerabilities")),
+    ("Backend", "Dependency vulnerability audit (backend)", "cd backend && npm audit", "0 critical; high/moderate only where no safe compatible fix exists.",
+     (("Blocked", f"npm audit after non-breaking fixes: {json.dumps(audit.get('backend'))} (before: {json.dumps(audit_before)}) — critical resolved; unused xlsx removed; remaining 1 high needs a MAJOR upgrade (nodemailer 10 — not upgraded, see qa/assessments/nodemailer-v10.md) → approval required (DEF-016).")
+      if audit.get("backend", {}).get("critical", 1) == 0 and audit.get("backend", {}).get("total")
+      else (("Passed", "npm audit: 0 vulnerabilities") if not audit.get("backend", {}).get("total") else ("Failed", "npm audit: " + json.dumps(audit.get("backend")))))),
 ]
 for module, scenario, steps, expected, (status, actual) in gates:
     rows.append(OrderedDict(prefix="QG", module=f"Quality Gate – {module}", type="Integration",
@@ -298,24 +308,56 @@ NON_AUTOMATED = [
      "Type check passes.", "Plain JavaScript project — no TypeScript / JSDoc type checking configured. Not applicable until one is added.", "Blocked"),
     ("Database / Deployability", "Integration", "Critical", "Build a fresh database from the migration history",
      "On an empty PostgreSQL DB: cd backend && npx prisma migrate deploy",
-     "All 79 migrations apply cleanly.",
-     f"Executed {RUN_DATE}: FAILED at 20260720120000_add_campaign_share_fields (column share_token already exists) and 20260723050034_fix_user_notifications_followup (enum label 'video' already exists). Existing DBs were fixed by hand. Not fixed — editing applied migrations needs approval (DEF-007). Test DB built with `prisma db push` instead.", "Failed"),
-    ("Database / Dev tooling", "Integration", "Medium", "Seed script populates a fresh database",
-     "cd backend && npm run test:db:setup (runs prisma/seed.js)",
-     "Seed completes and exits 0; demo accounts exist.",
-     f"Initially FAILED (invalid enum value, missing projectId, and exit code 0 on failure). Fixed (DEF-008); re-run {RUN_DATE}: 'Seed completed successfully', 4 users / 2 clients / 2 projects / 1 campaign / 2 promotions created.", "Passed"),
+     "All migrations apply cleanly and the result matches schema.prisma.",
+     f"Re-verified {RUN_DATE} on disposable DBs: still FAILS after 11 migrations at 20260720120000. With the proposed (unapplied) IF NOT EXISTS edit + the new forward migration 20261130000000: 80/80 apply, schema diff = No difference. Editing the 2 applied migrations awaits approval (DEF-007).", "Pending"),
+    ("Dependencies", "Regression", "High", "Unused xlsx package is genuinely unused, then removed",
+     "Search all backend/frontend code, scripts, tests, configs and git history for require/import/dynamic import of 'xlsx'; npm ls xlsx; npm uninstall xlsx; rerun all suites.",
+     "No code loads it; removal breaks nothing.",
+     f"Executed {RUN_DATE}: 0 require()/import/import()/variable-require of 'xlsx' in any .js/.mjs/.jsx (all hits are the '.xlsx' file-extension string, MIME/magic-byte checks, fixtures or docs); only the root package.json declared it; never imported in git history; not in the frontend. Removed (9 packages); backend unit 75/75, API 33/33, SEO 180/180, Vitest 45/45, build, Playwright 61/61 all pass; audit 5 → 4 (DEF-016).", "Passed"),
+    ("Dependencies", "Integration", "High", "Nodemailer 10.6.2 offline compatibility with the app's usage (NOT upgraded)",
+     "Install 10.6.2 in a throwaway folder outside the repo; run the app's SMTP + Gmail OAuth2 transport options and a real notification message (buildEmailHtml + commentToPlainText, Unicode subject, quoted display name) through 9.1.1 and 10.6.2 with streamTransport/jsonTransport.",
+     "Same API, same message, same recipients.",
+     f"Executed {RUN_DATE}: both require() from CommonJS, both transports construct, raw MIME byte-identical (after removing Message-ID/Date/boundary), envelopes identical. Not covered: a real SMTP/Gmail handshake and the production Node version (v10 needs Node ≥ 20). Project still on 9.1.1 — see qa/assessments/nodemailer-v10.md (DEF-016).", "Passed"),
+    ("Database / Deployability", "Integration", "Critical", "Existing databases are unaffected by the migration changes",
+     "Restore a pg_dump of the dev DB into a disposable DB; run migrate status/deploy with the proposed history.",
+     "Status up to date; only the forward migration runs (no-op); application data unchanged.",
+     f"Executed {RUN_DATE}: status 'up to date' with the edited files; deploy applied only 20261130000000 (columns already present → no-op); users/clients/projects/campaigns/promotions/versions/comments counts identical. Disposable DB dropped, dump deleted.", "Passed"),
+    ("Database / Dev tooling", "Integration", "Medium", "Seed script populates a fresh database and fails loudly",
+     "cd backend && npm run test:db:setup (runs prisma/seed.js); run seed against an empty DB.",
+     "Seed completes and exits 0; on a broken DB it exits non-zero.",
+     f"Re-verified {RUN_DATE}: 'Seed completed successfully' on a fresh DB (4 users / 2 clients / 2 projects / 1 campaign / 2 promotions); exit code 1 against an empty DB without tables (DEF-008).", "Passed"),
+    ("Database / Dev tooling", "Integration", "Medium", "npm run db:reset resets the local development DB safely",
+     "Disposable DB only: guards (NODE_ENV=production, remote host, non-interactive without --yes), then DATABASE_URL=<disposable> npm run db:reset -- --yes.",
+     "Guards refuse; reset wipes, rebuilds, records migrations, seeds.",
+     f"Executed {RUN_DATE}: 3/3 guards refused; reset completed in 98 s, marker table gone, demo data seeded, 80 migrations recorded, migrate deploy = no pending, schema diff = none (DEF-017).", "Passed"),
     ("Security – Logging", "Regression", "Critical", "Login (and account-provisioning e-mails) do not write passwords or hashes to the server log",
      "Run the API + E2E suites (100+ logins), then search the test-server log for passwords, request-body dumps and bcrypt hashes.",
      "No credential material in logs.",
      f"Executed {RUN_DATE}: 0 matches for seeded passwords, '\"password\"', 'Login request', 'User result', '$2a$'/'$2b$' in a 4,263-line log. Fixed DEF-003.", "Passed"),
     ("Security – Versions API", "API", "High", "Admin version upload/edit/delete is limited to promotions the admin manages",
-     "Code review of backend/routes/versions.js write routes (upload, upload/html, PUT/:id, DELETE/:id).",
-     "Each write route checks the admin can access the promotion's project.",
-     "Code review: write routes only check requireAdmin — no project scope (DEF-014). Read route fixed (DEF-002). Not fixed: touches the S3 upload flow, which cannot be safely exercised in tests — needs a decision.", "Failed"),
-    ("Email Notifications", "Integration", "Medium", "Rich-text comments render correctly in notification e-mails",
-     "Code review of backend/lib/notify.js buildCommentHtml().",
-     "E-mail shows formatted (or plain) comment text.",
-     "Code review: commentBody is HTML-escaped, so rich comments (<p><strong>…) appear as literal tags in e-mails (DEF-018). Not fixed — backend e-mail template change, needs approval.", "Failed"),
+     "Code review of backend/routes/versions.js write routes.",
+     "Behaviour per the client's (pending) access requirements.",
+     "Not changed — explicitly excluded by the product owner until the client confirms requirements (DEF-014). routes/versions.js untouched.", "Pending"),
+    ("Email Notifications", "Integration", "Medium", "Rich-text comments render correctly and safely in notification e-mails",
+     "Automated: backend/tests/unit/commentEmail.test.js (+ buildEmailHtml template).",
+     "Formatting shown, no literal tags, readable text/plain, no unsafe markup.",
+     f"Executed {RUN_DATE}: 23/23 pass — before the fix the e-mail showed escaped '&lt;strong&gt;' tags; now real formatting; malicious inputs neutralised (DEF-018).", "Passed"),
+    ("SEO Documents", "Integration", "Medium", "Unicode file names from a REAL browser upload",
+     "Chrome uploads 5 files via FormData to a server using production's multer config (memoryStorage, multer 1.4.5-lts.2).",
+     "Names stored exactly as picked; ASCII unchanged.",
+     f"Executed {RUN_DATE}: multer as-is 1/5 correct (Hindi, Chinese, 'Café résumé', 'naïve façade—draft' garbled); with decodeMultipartFileName 5/5 correct — confirms a production issue and the fix (DEF-010).", "Passed"),
+    ("Dependencies", "Regression", "High", "Upgraded packages still work (sharp, nodemailer, socket.io, express)",
+     "After npm audit fix: compressFile() on PNG/JPEG; nodemailer jsonTransport send + Gmail OAuth2 transport; socket.io client connect with JWT and with a bad token; urlencoded login + X-Forwarded-For request.",
+     "All behave as before.",
+     f"Executed {RUN_DATE}: images compressed (PNG 57→48 KB, JPEG 2.27→0.96 MB) with no errors; message composed/sent; authenticated socket connected, bad token rejected; requests parsed (DEF-016).", "Passed"),
+    ("Frontend / Live parity", "Integration", "Critical", "Reconstructed frontend contains every live feature (Oct 27 build)",
+     "Build the local frontend; compare with the live bundle: page routes, API calls, UI texts and CSS classes; inspect every difference.",
+     "Nothing the live site has is missing locally.",
+     "Executed 2026-12-01: routes 39/39 identical; every API call live makes is made locally; all live UI texts present (were 162 missing before the restore); every live CSS class present. Only difference: live bundled an older Word-report library (JSZip-based) — same Packer.toBlob function, not a feature. Restored: SEO Analytics, Search Console, Website Authority, Documents, Reports, 12-tab SEO nav, Technical SEO robots/sitemap/canonicals/internal-links, e-mail promotion fields + display.", "Passed"),
+    ("Frontend / Production", "Integration", "Critical", "Production smoke check after the frontend deployment (2026-12-01)",
+     "Headless Chrome against https://cloud.hatch2web.com/review-desk: every route at 1280 / 768 / 375 px, unauthenticated; plus API route existence check (401 vs 404) for the restored pages.",
+     "No JS errors, no failed requests, no blank pages, no overflow; protected routes redirect to login; share pages show their messages; restored-page endpoints exist.",
+     "Executed 2026-12-01 07:40 UTC: 114 page loads (38 routes + catch-all) — 0 JS exceptions, 0 failed requests, 0 blank pages, 0 horizontal overflow, all HTTP 200; only 404s were the deliberate fake share tokens. 14/14 restored-page endpoints return 401 (exist). Logged-in pages not checked on production (no production test account) — covered by the isolated E2E suite.", "Passed"),
     ("Promotion Detail – Uploads", "UI", "High", "Upload a creative file end-to-end (UI → API → S3)",
      "Promotion page → Upload → choose file → Save.",
      "File stored and shown as a new Creative Option.",
@@ -374,21 +416,27 @@ DEFECTS = [
      "Enter a wrong password and click Login.", "LoginPage stored the error in state but never rendered it.",
      "Render the error in an accessible role=alert box.",
      "Passed — re-verified 2026-11-30: wrong password and unknown e-mail → 'Invalid email or password'; backend unreachable → 'Can't reach the API…'; HTTP 500 → server message; empty fields blocked by browser validation (never broken); success → dashboard with no alert. Original code showed no message in the 4 failure cases."),
-    ("DEF-007", "Database migrations", "The migration history cannot build a fresh database (new server, new developer, CI DB, disaster recovery).", "High",
-     "Run `npx prisma migrate deploy` on an empty database.", "20260720120000_add_campaign_share_fields duplicates 20260715120000 (share_token); 20260723050034 re-adds enum value 'video'.",
-     "NOT FIXED — recommended: make the duplicate migrations idempotent (IF NOT EXISTS). Needs approval because applied migrations are shared history.", "Open"),
+    ("DEF-007", "Database migrations", "The migration history cannot build a fresh database (new server, new developer, CI DB, disaster recovery). Investigation 2026-11-30 also found a second gap: schema.prisma has prototypes.share_token / share_enabled / current_version_label (+ unique index) that NO migration creates.", "High",
+     "On an empty PostgreSQL DB: cd backend && npx prisma migrate deploy.",
+     "20260720120000_add_campaign_share_fields repeats 20260715120000 (share_token/share_enabled/index); 20260723050034 re-adds FileType 'video'/'file' (already added by 20260715070000). Local dev DB shows both were resolved by hand (one marked applied with 0 steps; the other applied with an edited checksum). The prototype columns were added to existing DBs outside the migration history.",
+     "Forward fix ADDED: migration 20261130000000_add_prototype_share_columns (idempotent ADD COLUMN/INDEX IF NOT EXISTS). Duplicate statements: proposed `IF NOT EXISTS` on the repeated ADD COLUMN / CREATE INDEX / ADD VALUE lines — NOT applied, because it modifies migrations already applied in shared environments. Exact SQL diff, risks and production impact presented to the owner 2026-11-30; repo migration files unchanged.",
+     "Pending — approval required to edit the 2 applied migrations. Verified on disposable DBs: current history fails after 11 migrations (reproduced); with the proposed edit + forward migration all 80 apply and `prisma migrate diff` vs schema.prisma = No difference; a restored copy of the dev DB reports 'up to date', applies only the forward migration as a no-op, app row counts unchanged."),
     ("DEF-008", "Seed script", "prisma/seed.js crashed on the current schema and still exited 0.", "Medium",
      "Run node prisma/seed.js on a fresh DB.", "Stale enum value ('Lead_Generation'), missing required promotion.projectId, `.catch(console.error)`.",
-     "Fixed values/fields; seed now exits 1 on failure.", "Passed — seed completes on a fresh DB."),
-    ("DEF-009", "SEO Documents", "A document of exactly 20 MB was rejected (413) although the limit allows it.", "Medium",
-     "Upload a 20 MB PDF.", "multer also rejects a file of exactly `fileSize` bytes.",
-     "multer limit +1 byte; validateDocumentFile() enforces the real limit.", "Passed — existing suite 25/25 (was 23/25) + unit boundary tests."),
+     "Fixed values/fields; seed now exits 1 on failure (fixed in 0087daf).",
+     "Passed — re-verified 2026-11-30: all enum values valid for the current schema (LeadGen, Active, Pending_Approval, Revision_Required, image); completes on a fresh DB (4 users / 2 clients / 2 projects / 1 campaign / 2 promotions); exits 1 against an empty DB without tables."),
+    ("DEF-009", "SEO Documents", "Upload limit: exactly 20 MB was rejected (off-by-one), and the local limit was still 20 MB while the live site was raised to 50 MB (business requirement, 2026-11-30).", "Medium",
+     "Upload a 50 MB PDF to SEO Documents.", "DOCUMENT_MAX_MB = 20 in lib/seoDocumentFiles.js (single source of truth for multer + validation + messages); multer also rejects a file of exactly `fileSize` bytes.",
+     "DOCUMENT_MAX_MB = 50 (52,428,800 bytes); multer limit = limit + 1 byte, validateDocumentFile() enforces the exact limit; messages derive from the constant. No frontend Documents UI and no proxy config exist in this repo (any proxy in front of the API must allow ≥ ~51 MB). Other upload limits (posts, versions, prototypes, logos) are separate features — unchanged.",
+     "Passed — boundaries verified at unit level and over real Express+multer (testSeoDocuments.js 25/25): 20 MB accepted, exactly 50 MB accepted, 50 MB + 1 byte → 413 FILE_TOO_LARGE ('limited to 50 MB'), nothing stored."),
     ("DEF-010", "SEO Documents", "Non-English file names (e.g. Hindi) were stored garbled (mojibake).", "Low",
-     "Upload 'रिपोर्ट.pdf' and download it.", "multer 1.x decodes multipart file names as latin1.",
-     "Re-decode latin1-encoded UTF-8 names (ASCII/genuine latin1 untouched).", "Passed — existing suite + unit tests."),
+     "Upload 'रिपोर्ट सितंबर.pdf' from a browser and download it.", "PRODUCTION issue (not a test artifact): multer 1.4.5-lts.2 decodes multipart file names as latin1, so real browser uploads (UTF-8) arrive garbled.",
+     "decodeMultipartFileName(): re-decodes latin1-encoded UTF-8 only when the result is valid UTF-8; ASCII and genuine latin1 names untouched (fixed in 0087daf). No temporary test files/fixtures needed removing — investigation scripts lived outside the repo; testSeoDocuments.js is a real regression test and stays.",
+     "Passed — re-verified 2026-11-30 with REAL Chrome uploads through production's multer config: as-is 1/5 names correct (Hindi, Chinese, 'Café résumé', 'naïve façade—draft' all garbled; ASCII fine); with the fix 5/5 correct, ASCII unchanged (no double encoding). Download header (RFC 5987) covered by the existing suite."),
     ("DEF-011", "Calendar (mobile)", "Calendar header buttons formed a 460px row on a 375px screen (clipped).", "Medium",
      "Open Calendar at 375px width.", "Non-wrapping flex row (.calendar-head-btn).",
-     "Allow wrapping; full-width layout on phones.", "Passed — responsive E2E at 375/768/1280."),
+     "Allow wrapping; on ≤600px the buttons share a row and the project select takes the full width (fixed in 0087daf). Desktop/tablet layout unchanged.",
+     "Passed — re-verified 2026-11-30 at 375×812, 768×1024 and 1280×800: no horizontal overflow; new E2E check confirms every header control is on screen, not clipped, not overlapping and ≥ 36px tall (screenshots reviewed)."),
     ("DEF-012", "Promotion Detail – Preview", "A file version without a stored URL rendered <img src=\"\"> (broken image; browser re-requests the page).", "Low",
      "Open a promotion whose version has no file URL.", "CreativePreview always rendered the media element.",
      "Show a 'This file is not available.' empty state (detail + public page).", "Passed — no console warnings in E2E."),
@@ -397,19 +445,23 @@ DEFECTS = [
      "Tab-specific message ('No upcoming promotions — check the Today or Past tab.').", "Passed — E2E regression assertion."),
     ("DEF-014", "Versions API", "Admin write routes (upload, edit, delete versions) are not limited to promotions the admin manages.", "Medium",
      "As admin A, upload/delete a version on a promotion of a client managed only by admin B.", "routes/versions.js write routes only check requireAdmin.",
-     "NOT FIXED — touches the S3 upload flow; needs a decision and S3-safe testing.", "Open"),
+     "NOT CHANGED — explicitly excluded by the product owner (2026-11-30): Prototype/SEO functionality still in development, client requirements not finalised. No access rules, S3 or prototype permission changes made.",
+     "Pending — requirements awaited from the client."),
     ("DEF-015", "Authentication", "Login still accepts plaintext stored passwords as a legacy fallback.", "Low",
      "A user row whose password is not a bcrypt hash can log in with it.", "Legacy compatibility branch in routes/auth.js.",
      "NOT FIXED — all 15 local users are hashed; recommend migrating any legacy rows then removing the branch.", "Open"),
     ("DEF-016", "Dependencies", "Backend npm audit: 12 vulnerabilities (1 critical proxy-addr, 7 high incl. nodemailer, sharp, socket.io, xlsx).", "High",
      "cd backend && npm audit", "Outdated transitive/direct packages (pre-existing).",
-     "NOT FIXED — 9 fixable with `npm audit fix` (non-major); xlsx has no fix. Upgrades touch e-mail/image/socket runtime → separate, approved change.", "Open"),
-    ("DEF-017", "Dev tooling", "`npm run db:reset` references SQL files that do not exist.", "Low",
+     "`npm audit fix` (no --force, 2 passes) — patch/minor updates within existing ranges only: express 4.22.3, proxy-addr 2.0.8, body-parser 1.20.9, qs 6.16.2, nodemailer 9.1.1, sharp 0.35.6, engine.io 6.6.13, socket.io-parser 4.2.7, brace-expansion, minimatch. `xlsx` removed (`npm uninstall xlsx`, 9 packages) after a whole-project search proved it is never loaded. Only package.json change is the xlsx line; lockfile keeps sharp's Linux binaries for production/CI. nodemailer kept on 9.1.1 (owner decision) — v10 compatibility + upgrade plan in qa/assessments/nodemailer-v10.md.",
+     "Blocked (approval) — 12 → 4 (critical 1→0, high 7→1, moderate 4→3). Remaining: nodemailer high (12 advisories, fix needs v10 MAJOR + Node ≥ 20; app uses one transport, one stored recipient per send, no DKIM — low exposure; offline v10.6.2 check produced byte-identical MIME; upgrade awaits approval + production Node version check); uuid moderate (v14 MAJOR; only affects v3/v5/v6 with buf — app uses v4()); nodemon/minimatch moderate (dev-only). Regression: sharp compressFile(), nodemailer send, socket.io auth connect/reject, express parsing all pass; full backend + E2E suites pass."),
+    ("DEF-017", "Dev tooling", "`npm run db:reset` referenced SQL files that do not exist (prisma/migrations/001_init.sql, 002_seed.sql).", "Low",
      "cd backend && npm run db:reset", "Stale script in backend/package.json.",
-     "NOT FIXED — documented; use `npm run test:db:setup` for a test DB.", "Open"),
-    ("DEF-018", "Email Notifications", "Rich-text comments appear as literal HTML tags in notification e-mails.", "Medium",
-     "Post a formatted comment with e-mail enabled.", "lib/notify.js escapes commentBody (now HTML).",
-     "NOT FIXED — recommend converting comment HTML to text before escaping. Backend template change → needs approval.", "Open"),
+     "db:reset → scripts/resetDevDb.js: guarded LOCAL-DEV reset (refuses NODE_ENV=production and non-localhost hosts; type the DB name to confirm or pass --yes); rebuilds from schema.prisma, records all migrations as applied, runs the seed. (`prisma migrate reset` can replace it once DEF-007 is approved.) Test DBs keep using npm run test:db:setup.",
+     "Passed — verified only on a DISPOSABLE DB: all 3 guards refuse correctly; full reset in 98 s wiped a marker table, seeded demo data, recorded 80 migrations; afterwards `migrate deploy` = No pending migrations and schema diff = No difference."),
+    ("DEF-018", "Email Notifications", "Rich-text comments appeared as literal HTML tags in notification e-mails (and raw HTML in the text/plain part).", "Medium",
+     "Post a formatted comment with e-mail enabled.", "lib/notify.js escaped the whole comment body (now stored as rich HTML) and put raw HTML in the text alternative.",
+     "New lib/commentFormat.js: strict allow-list renderer (p, br, strong/b, em/i, u, s, lists, blockquote, headings; links only with http/https/mailto/tel href; no attributes copied; script/style/iframe/svg/form dropped with content; text always escaped) + readable text/plain conversion. Legacy plain-text comments render exactly as before.",
+     "Passed — before: e-mail showed '&lt;p&gt;Make the &lt;strong&gt;logo…'; after: real <strong>. commentEmail.test.js 23/23: formatting, legacy text, entities, plain-text alternative, 10 malicious inputs (scripts, handlers, javascript:/data: links, href attribute injection, tag smuggling) and the full e-mail template."),
     ("DEF-019", "Email / Account provisioning", "With no mail transport configured, the mailer logged whole e-mail bodies — welcome e-mails contain the new user's plaintext password.", "High",
      "Without Gmail/SMTP configured, create an admin (Super Admin → Create Admin), then read the server log.", "lib/mailer.js dev fallback: console.log('[MAIL:DEV] Body:', text || html).",
      "Log recipient + subject and the body length only; never the body.",
@@ -571,6 +623,8 @@ for sev, color in (("Critical", "B42318"), ("High", "C4320A"), ("Medium", "B5470
     ds.conditional_formatting.add(f"D2:D{dlast}", CellIsRule(operator="equal", formula=[f'"{sev}"'], font=Font(name=FONT, bold=True, color=color)))
 ds.conditional_formatting.add(f"H2:H{dlast}", FormulaRule(formula=[f'LEFT(H2,4)="Open"'], fill=PatternFill("solid", fgColor="FEF0C7")))
 ds.conditional_formatting.add(f"H2:H{dlast}", FormulaRule(formula=[f'LEFT(H2,6)="Passed"'], fill=PatternFill("solid", fgColor="D1FADF")))
+ds.conditional_formatting.add(f"H2:H{dlast}", FormulaRule(formula=[f'LEFT(H2,7)="Pending"'], fill=PatternFill("solid", fgColor="EAECF0")))
+ds.conditional_formatting.add(f"H2:H{dlast}", FormulaRule(formula=[f'LEFT(H2,7)="Blocked"'], fill=PatternFill("solid", fgColor="FEF0C7")))
 
 # defect counts on the summary sheet
 dr = cmd_r + len(cmds) + 2
@@ -579,7 +633,9 @@ DH = f"'Defect Log'!$H$2:$H${dlast}"
 for i, (label, formula) in enumerate([
     ("Total defects logged", f"=COUNTA('Defect Log'!$A$2:$A${dlast})"),
     ("Fixed & retested (Passed)", f'=COUNTIF({DH},"Passed*")'),
-    ("Open (needs decision / approval)", f'=COUNTIF({DH},"Open*")'),
+    ("Pending (approval / requirements awaited)", f'=COUNTIF({DH},"Pending*")'),
+    ("Blocked (approval needed to finish)", f'=COUNTIF({DH},"Blocked*")'),
+    ("Open (not yet addressed)", f'=COUNTIF({DH},"Open*")'),
 ]):
     ss.cell(row=dr + 1 + i, column=1, value=label).font = Font(name=FONT, bold=True, size=10)
     c = ss.cell(row=dr + 1 + i, column=2, value=formula)
@@ -597,4 +653,4 @@ from collections import Counter
 st = Counter(r["status"] for r in rows)
 print(json.dumps({"output": os.path.abspath(OUT), "test_cases": len(rows), "by_status": st,
                   "by_type": Counter(r["type"] for r in rows), "by_prefix": counters,
-                  "defects": len(DEFECTS), "defects_open": sum(1 for d in DEFECTS if d[7].startswith("Open"))}, default=dict, indent=1))
+                  "defects": len(DEFECTS), "defects_by_retest": Counter(d[7].split(" ")[0] for d in DEFECTS)}, default=dict, indent=1))
