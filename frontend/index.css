@@ -4089,10 +4089,13 @@ button.published-btn:hover {
   color: #374151;
 }
 
+/* Anchored to the centre of the 22px bell icon, not the tab's corner: on touch
+   screens the tab grows to 44x44 (touch target) and a corner-anchored badge
+   drifts away from the icon. Same position as before on a 22px tab. */
 .notif-badge {
   position: absolute;
-  top: -6px;
-  right: -8px;
+  top: calc(50% - 17px);
+  right: calc(50% - 19px);
   min-width: 16px;
   height: 16px;
   padding: 0 4px;

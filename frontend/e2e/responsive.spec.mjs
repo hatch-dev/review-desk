@@ -168,3 +168,31 @@ test("@responsive dashboard 'All Projects' filter opens fully on screen and filt
   await option.click();
   await expect(page.locator(".project-filter-label")).toHaveText("Cognesense Projects");
 });
+
+test("@responsive notification badge sits on the bell's top-right corner (client)", async ({ page, loginAs }, testInfo) => {
+  for (const count of [49, 120]) {
+    // Fake unread notifications in the browser only (nothing is written to the DB).
+    await page.unroute(/\/api\/notifications(\?.*)?$/);
+    await page.route(/\/api\/notifications(\?.*)?$/, (route) =>
+      route.fulfill({
+        json: Array.from({ length: count }, (_, i) => ({
+          id: 900000 + i, type: "comment", title: `Test ${i}`, message: "", promotionId: null,
+          projectId: null, isRead: false, createdAt: new Date().toISOString(),
+        })),
+      }));
+    if (count === 49) await loginAs("client");
+    await page.goto("");
+    const badge = page.locator(".notification-tab .notif-badge");
+    await expect(badge).toHaveText(count > 99 ? "99+" : String(count));
+    const icon = await page.locator(".notification-tab svg").boundingBox();
+    const b = await badge.boundingBox();
+    const iconRight = icon.x + icon.width;
+    // The badge must overlap the icon's top-right corner: straddle its right edge and its top edge.
+    expect(b.x, `badge (${count}) starts right of the icon`).toBeLessThan(iconRight);
+    expect(b.x + b.width, `badge (${count}) ends left of the icon's right edge`).toBeGreaterThan(iconRight);
+    expect(b.y, `badge (${count}) starts below the icon's top`).toBeLessThan(icon.y);
+    expect(b.y + b.height, `badge (${count}) floats above the icon`).toBeGreaterThan(icon.y);
+    expect(b.x + b.width, "badge runs off the screen").toBeLessThanOrEqual(page.viewportSize().width);
+    if (count === 49) await page.locator(".p-topbar").screenshot({ path: `e2e-results/screenshots/${testInfo.project.name}-notif-badge.png` });
+  }
+});
